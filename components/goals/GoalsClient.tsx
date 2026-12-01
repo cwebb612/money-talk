@@ -1,28 +1,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lightbulb } from "lucide-react";
+import Button from "../ui/Button";
 import Card from "../ui/Card";
+import { PageContainer } from "../ui/DashboardGrid";
+import PageHeader from "../ui/PageHeader";
 import Modal from "../ui/Modal";
-import GoalCard, { ActivityPoint } from "./GoalCard";
+import GoalCard from "./GoalCard";
 import GoalForm from "./GoalForm";
 import SuggestionsDrawer from "./SuggestionsDrawer";
 import ClosedGoalsCard from "./ClosedGoalsCard";
+import { HistoryRecord } from "../../lib/utils/netWorth";
 import { createGoal, deleteGoal, reorderGoals, updateGoal } from "./goalApi";
 import { GoalAccount, GoalDTO, GoalFields, buildMetricSeries, emptyGoalFields, goalFieldsOf, suggestGoals } from "../../lib/utils/goals";
 
 interface Props {
   goals: GoalDTO[];
   accounts: GoalAccount[];
-  activities: ActivityPoint[];
+  historyEntries: HistoryRecord[];
   today: string;
 }
 
 type FormState = { mode: "closed" } | { mode: "create"; initial: GoalFields; key: string } | { mode: "edit"; goal: GoalDTO };
 
-export default function GoalsClient({ goals, accounts, activities, today }: Props) {
+export default function GoalsClient({ goals, accounts, historyEntries, today }: Props) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>({ mode: "closed" });
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -31,9 +34,9 @@ export default function GoalsClient({ goals, accounts, activities, today }: Prop
   const closed = goals.filter((g) => g.status !== "active");
   const accountTypes = useMemo(() => new Map(accounts.map((a) => [a._id, a.type])), [accounts]);
   const suggestions = useMemo(() => {
-    const netWorthHistory = buildMetricSeries({ metric: "netWorth", accountIds: [] }, activities, accountTypes);
+    const netWorthHistory = buildMetricSeries({ metric: "netWorth", accountIds: [] }, historyEntries, accountTypes);
     return suggestGoals(accounts, goals, netWorthHistory, today);
-  }, [accounts, goals, activities, accountTypes, today]);
+  }, [accounts, goals, historyEntries, accountTypes, today]);
 
   function refresh() {
     router.refresh();
@@ -67,42 +70,25 @@ export default function GoalsClient({ goals, accounts, activities, today }: Prop
   }
 
   return (
-    <div className="max-w-2xl desktop:max-w-5xl mx-auto px-4 desktop:px-8 py-8">
-      <div className="mb-6">
-        <Link href="/" className="text-sm" style={{ color: "var(--color-muted)" }}>
-          ← Dashboard
-        </Link>
-      </div>
-
-      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-          Goals
-        </h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSuggestionsOpen(true)}
-            className="flex items-center gap-1.5 text-sm px-3 py-1 rounded-lg font-medium"
-            style={{ border: "1px solid var(--color-border)", color: "var(--color-text)" }}
-          >
-            <Lightbulb size={14} />
-            Suggestions
-          </button>
-          <button
-            type="button"
-            onClick={() => setForm({ mode: "create", initial: emptyGoalFields(), key: "new" })}
-            className="text-sm px-3 py-1 rounded-lg font-medium text-black"
-            style={{ backgroundColor: "var(--color-yellow)" }}
-          >
-            + New Goal
-          </button>
-        </div>
-      </div>
+    <PageContainer width="content">
+      <PageHeader
+        title="Goals"
+        showBack
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setSuggestionsOpen(true)}>
+              <Lightbulb size={14} />
+              Suggestions
+            </Button>
+            <Button onClick={() => setForm({ mode: "create", initial: emptyGoalFields(), key: "new" })}>+ New Goal</Button>
+          </>
+        }
+      />
 
       <div className="flex flex-col gap-6">
         {active.length === 0 && (
           <Card>
-            <p className="text-sm text-center py-6" style={{ color: "var(--color-muted)" }}>
+            <p className="py-6 text-center text-sm text-muted">
               No active goals. Add a goal, or open Suggestions for a ready-made one.
             </p>
           </Card>
@@ -113,7 +99,7 @@ export default function GoalsClient({ goals, accounts, activities, today }: Prop
             key={goal._id}
             goal={goal}
             accounts={accounts}
-            activities={activities}
+            historyEntries={historyEntries}
             accountTypes={accountTypes}
             today={today}
             canMoveUp={index > 0}
@@ -152,6 +138,6 @@ export default function GoalsClient({ goals, accounts, activities, today }: Prop
           />
         )}
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

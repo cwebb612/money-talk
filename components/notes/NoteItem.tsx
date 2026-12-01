@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Pencil } from "lucide-react";
+import IconButton from "../ui/IconButton";
 import NoteForm from "./NoteForm";
 import { AccountOption } from "../accounts/useAccountOptions";
 import { deleteNote, updateNote } from "./noteApi";
-import { NoteDTO, formatNoteDate } from "../../lib/utils/notes";
+import { formatDate } from "../../lib/utils/format";
+import { NoteDTO } from "../../lib/utils/notes";
 
 interface NoteItemProps {
   note: NoteDTO;
@@ -18,14 +20,14 @@ export default function NoteItem({ note, onChanged, showAccount = true, accounts
   const [editing, setEditing] = useState(false);
 
   const meta = [
-    note.date ? formatNoteDate(note.date) : "No date",
+    note.date ? formatDate(note.date) : "No date",
     showAccount ? note.accountName : null,
     note.authorName,
   ].filter(Boolean);
 
   if (editing) {
     return (
-      <div className="py-3" style={{ borderBottom: "1px solid var(--color-border)" }}>
+      <div className="py-4">
         <NoteForm
           initial={{ body: note.body, date: note.date, accountId: note.accountId }}
           accounts={accounts}
@@ -46,28 +48,18 @@ export default function NoteItem({ note, onChanged, showAccount = true, accounts
   }
 
   return (
-    <div
-      className="flex items-start justify-between gap-3 py-3"
-      style={{ borderBottom: "1px solid var(--color-border)" }}
-    >
+    <div className="flex items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <p className="text-sm whitespace-pre-wrap break-words" style={{ color: "var(--color-text)" }}>
+        <p className="text-sm whitespace-pre-wrap break-words">
           {note.body}
         </p>
         {meta.length > 0 && (
-          <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
-            {meta.join(" · ")}
-          </p>
+          <p className="mt-1 text-xs text-muted">{meta.join(" · ")}</p>
         )}
       </div>
-      <button
-        onClick={() => setEditing(true)}
-        aria-label="Edit note"
-        className="shrink-0 mt-0.5"
-        style={{ color: "var(--color-muted)" }}
-      >
-        <Pencil size={16} />
-      </button>
+      <IconButton label="Edit note" onClick={() => setEditing(true)} className="-mr-2">
+        <Pencil size={14} />
+      </IconButton>
     </div>
   );
 }

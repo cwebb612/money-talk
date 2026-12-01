@@ -1,7 +1,15 @@
 "use client";
 
 import { ComposedChart, Area, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { TOOLTIP_STYLE, formatMonthTick, formatTooltipDate } from "../analytics/chartFormat";
+import ChartEmpty from "../charts/ChartEmpty";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
+import {
+  CHART_MARGIN,
+  NEUTRAL_COLOR,
+  TIME_AXIS_PROPS,
+  TOOLTIP_PROPS,
+  VALUE_AXIS_PROPS,
+} from "../charts/chartTheme";
 import { formatCompactUSD } from "../../lib/utils/money";
 import { DatedValue, addMonths, dateToTimestamp, monthTicks, sliceWindow, timestampToDate } from "../../lib/utils/monthWindow";
 import { GoalDTO, GoalMetric, formatGoalValue, isPercentMetric, targetAt } from "../../lib/utils/goals";
@@ -33,18 +41,10 @@ export function goalChartPoints(goal: GoalDTO, history: DatedValue[], today: str
   return [...past, ...future];
 }
 
-export default function GoalChart({ data, metric, accent }: { data: GoalChartPoint[]; metric: GoalMetric; accent?: string }) {
-  const targetColor = accent ?? "var(--color-blue)";
+export default function GoalChart({ data, metric, color }: { data: GoalChartPoint[]; metric: GoalMetric; color: string }) {
   const tickFormat = (v: number) => (isPercentMetric(metric) ? `${Math.round(v)}%` : formatCompactUSD(v));
   if (data.length < 2) {
-    return (
-      <div
-        className="h-24 flex items-center justify-center rounded-xl text-sm"
-        style={{ backgroundColor: "var(--color-bg)", color: "var(--color-muted)" }}
-      >
-        Not enough history for a chart yet
-      </div>
-    );
+    return <ChartEmpty className="h-24">Not enough history for a chart yet</ChartEmpty>;
   }
 
   const first = data[0].timestamp;
@@ -53,40 +53,35 @@ export default function GoalChart({ data, metric, accent }: { data: GoalChartPoi
   return (
     <div>
       <ResponsiveContainer width="100%" height={150}>
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} margin={CHART_MARGIN}>
           <XAxis
-            dataKey="timestamp"
-            type="number"
-            scale="time"
+            {...TIME_AXIS_PROPS}
             domain={[first, last]}
             ticks={monthTicks(first, last)}
             tickFormatter={formatMonthTick}
-            tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-            axisLine={false}
-            tickLine={false}
             minTickGap={40}
           />
-          <YAxis tickFormatter={tickFormat} tick={{ fill: "var(--color-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={52} />
+          <YAxis {...VALUE_AXIS_PROPS} tickFormatter={tickFormat} />
           <Tooltip
-            contentStyle={TOOLTIP_STYLE}
-            labelFormatter={formatTooltipDate}
+            {...TOOLTIP_PROPS}
+            labelFormatter={formatTimestamp}
             formatter={(val: unknown, name: unknown) => [formatGoalValue(metric, val as number), name === "actual" ? "Actual" : "Target"]}
           />
           <Area
             type="monotone"
             dataKey="actual"
-            stroke="var(--color-yellow)"
+            stroke={color}
             strokeWidth={2}
-            fill="var(--color-yellow)"
+            fill={color}
             fillOpacity={0.15}
             dot={false}
-            activeDot={{ r: 4, fill: "var(--color-yellow)" }}
+            activeDot={{ r: 4, fill: color }}
             isAnimationActive={false}
           />
           <Line
             type="monotone"
             dataKey="target"
-            stroke={targetColor}
+            stroke={NEUTRAL_COLOR}
             strokeWidth={1.5}
             strokeDasharray="5 4"
             dot={false}
@@ -95,13 +90,13 @@ export default function GoalChart({ data, metric, accent }: { data: GoalChartPoi
           />
         </ComposedChart>
       </ResponsiveContainer>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs" style={{ color: "var(--color-muted)" }}>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-0.5" style={{ backgroundColor: "var(--color-yellow)" }} />
+          <span className="inline-block w-4 border-t-2" style={{ borderColor: color }} />
           Actual
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-0.5" style={{ backgroundColor: targetColor }} />
+          <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: NEUTRAL_COLOR }} />
           Target
         </span>
       </div>

@@ -21,7 +21,16 @@ test.describe("Authentication", () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL("/");
 
-    await page.click('button:has-text("Sign Out")');
+    const dialog = page.getByRole("dialog", { name: "Sign out?" });
+    await page.getByRole("button", { name: "Settings menu" }).click();
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL("/");
+
+    await page.getByRole("button", { name: "Settings menu" }).click();
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await dialog.getByRole("button", { name: "Sign Out" }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await page.goto("/");

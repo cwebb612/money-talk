@@ -1,6 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Button from "../../../components/ui/Button";
+import Card from "../../../components/ui/Card";
+import { PageContainer } from "../../../components/ui/DashboardGrid";
+import FormError from "../../../components/ui/FormError";
+import Field from "../../../components/ui/Field";
+import Input from "../../../components/ui/Input";
+import { ListCardEmpty, ListCardRows } from "../../../components/ui/ListCard";
+import PageHeader from "../../../components/ui/PageHeader";
+import { TEXT_LINK_CLASS } from "../../../components/ui/TextButton";
+import { formatTimestamp } from "../../../lib/utils/format";
 
 interface ApiKey {
   _id: string;
@@ -12,12 +22,7 @@ interface ApiKey {
 }
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "Never";
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return iso ? formatTimestamp(iso) : "Never";
 }
 
 export default function ApiKeysPage() {
@@ -28,7 +33,6 @@ export default function ApiKeysPage() {
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,7 +72,6 @@ export default function ApiKeysPage() {
     const res = await fetch(`/api/keys/${id}`, { method: "DELETE" });
     if (res.ok) setKeys((prev) => prev.filter((k) => k._id !== id));
     else setError("Failed to revoke key.");
-    setDeletingId(null);
   }
 
   async function handleCopy() {
@@ -85,213 +88,115 @@ export default function ApiKeysPage() {
   }
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto", padding: "40px 24px" }}>
-      <div className="flex items-center justify-between" style={{ marginBottom: 32 }}>
-        <div>
-          <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-            API Keys
-          </h1>
-          <p style={{ color: "var(--color-muted)", fontSize: "0.875rem", marginTop: 4 }}>
+    <PageContainer width="narrow">
+      <PageHeader
+        title="API Keys"
+        description={
+          <>
             Use these keys to access the{" "}
-            <a href="/api-doc" target="_blank" rel="noreferrer" style={{ color: "var(--color-yellow)" }}>
+            <a href="/api-doc" target="_blank" rel="noreferrer" className={TEXT_LINK_CLASS}>
               Money Talk API
             </a>
             .
-          </p>
-        </div>
-        {!creating && (
-          <button
-            onClick={() => { setCreating(true); setNewKeyValue(null); setError(null); }}
-            className="text-sm px-3 py-1 rounded-lg font-medium text-black"
-            style={{ backgroundColor: "var(--color-yellow)", cursor: "pointer" }}
-          >
-            + New Key
-          </button>
+          </>
+        }
+        actions={
+          !creating && (
+            <Button
+              onClick={() => {
+                setCreating(true);
+                setNewKeyValue(null);
+                setError(null);
+              }}
+            >
+              + New Key
+            </Button>
+          )
+        }
+      />
+
+      <div className="flex flex-col gap-6">
+        {newKeyValue && (
+          <div role="status" className="rounded-lg border border-positive/40 bg-positive/10 p-5">
+            <p className="mb-2 text-sm font-medium text-positive">Key created.</p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 font-mono text-xs break-all">
+                {newKeyValue}
+              </code>
+              <Button variant="secondary" size="sm" onClick={handleCopy}>
+                {copied ? "Copied!" : "Copy"}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {creating && (
+          <Card>
+            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+              <Field label="Key name" htmlFor="key-name">
+                <Input
+                  id="key-name"
+                  autoFocus
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Home automation"
+                />
+              </Field>
+              <div className="flex gap-2">
+                <Button type="submit">Create</Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setCreating(false);
+                    setNewName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        <FormError message={error} />
+
+        {loading ? (
+          <p className="text-sm text-muted">Loading…</p>
+        ) : (
+          <Card padded={false}>
+            {keys.length === 0 ? (
+              <ListCardEmpty>No API keys yet. Create one to start using the API.</ListCardEmpty>
+            ) : (
+              <ListCardRows>
+                {keys.map((key) => (
+                  <div key={key._id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{key.name}</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted">{key.prefix}…</p>
+                    </div>
+                    <div className="text-xs text-muted tablet:ml-auto tablet:text-right">
+                      <p>Created {formatDate(key.createdAt)}</p>
+                      <p>Last used {formatDate(key.lastUsedAt)}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => handleCopyKey(key._id, key.key)}>
+                        {copiedId === key._id ? "Copied!" : "Copy"}
+                      </Button>
+                      <Button
+                        variant="dangerOutline"
+                        size="sm"
+                        onClick={() => handleDelete(key._id)}
+                      >
+                        Revoke
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </ListCardRows>
+            )}
+          </Card>
         )}
       </div>
-
-      {newKeyValue && (
-        <div
-          style={{
-            backgroundColor: "#052e16",
-            border: "1px solid #166534",
-            borderRadius: 10,
-            padding: "16px 20px",
-            marginBottom: 24,
-          }}
-        >
-          <p style={{ fontSize: "0.8rem", color: "#86efac", marginBottom: 8, fontWeight: 600 }}>
-            Key created.
-          </p>
-          <div className="flex items-center gap-2">
-            <code
-              style={{
-                flex: 1,
-                fontFamily: "monospace",
-                fontSize: "0.8rem",
-                color: "#4ade80",
-                wordBreak: "break-all",
-                backgroundColor: "#021a0c",
-                padding: "8px 12px",
-                borderRadius: 6,
-              }}
-            >
-              {newKeyValue}
-            </code>
-            <button
-              onClick={handleCopy}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 6,
-                backgroundColor: copied ? "#166534" : "#15803d",
-                color: "#fff",
-                fontSize: "0.75rem",
-                cursor: "pointer",
-                flexShrink: 0,
-                border: "none",
-              }}
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {creating && (
-        <form
-          onSubmit={handleCreate}
-          style={{
-            backgroundColor: "var(--color-card)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 10,
-            padding: "16px 20px",
-            marginBottom: 24,
-          }}
-        >
-          <label style={{ display: "block", fontSize: "0.8rem", color: "var(--color-muted)", marginBottom: 6 }}>
-            Key name
-          </label>
-          <div className="flex gap-2">
-            <input
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Home automation"
-              style={{
-                flex: 1,
-                padding: "8px 12px",
-                borderRadius: 8,
-                border: "1px solid var(--color-border)",
-                backgroundColor: "var(--color-bg)",
-                color: "var(--color-text)",
-                fontSize: "0.875rem",
-              }}
-            />
-            <button
-              type="submit"
-              className="text-sm px-3 py-1 rounded-lg font-medium text-black"
-              style={{ backgroundColor: "var(--color-yellow)", cursor: "pointer" }}
-            >
-              Create
-            </button>
-            <button
-              type="button"
-              onClick={() => { setCreating(false); setNewName(""); }}
-              style={{ fontSize: "0.875rem", color: "var(--color-muted)", cursor: "pointer", background: "none", border: "none" }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {error && (
-        <p style={{ color: "#f87171", fontSize: "0.875rem", marginBottom: 16 }}>{error}</p>
-      )}
-
-      {loading ? (
-        <p style={{ color: "var(--color-muted)", fontSize: "0.875rem" }}>Loading…</p>
-      ) : keys.length === 0 ? (
-        <div
-          style={{
-            backgroundColor: "var(--color-card)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 10,
-            padding: "32px 20px",
-            textAlign: "center",
-            color: "var(--color-muted)",
-            fontSize: "0.875rem",
-          }}
-        >
-          No API keys yet. Create one to start using the API.
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {keys.map((key) => (
-            <div
-              key={key._id}
-              style={{
-                backgroundColor: "var(--color-card)",
-                border: "1px solid var(--color-border)",
-                borderRadius: 10,
-                padding: "14px 20px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 16,
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, color: "var(--color-text)", fontSize: "0.9rem" }}>
-                  {key.name}
-                </div>
-                <div style={{ fontSize: "0.75rem", color: "var(--color-muted)", marginTop: 2, fontFamily: "monospace" }}>
-                  {key.prefix}…
-                </div>
-              </div>
-              <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div style={{ fontSize: "0.75rem", color: "var(--color-muted)" }}>
-                  Created {formatDate(key.createdAt)}
-                </div>
-                <div style={{ fontSize: "0.75rem", color: "var(--color-muted)" }}>
-                  Last used {formatDate(key.lastUsedAt)}
-                </div>
-              </div>
-              <div className="flex gap-2" style={{ flexShrink: 0 }}>
-                <button
-                  onClick={() => handleCopyKey(key._id, key.key)}
-                  style={{
-                    fontSize: "0.75rem",
-                    color: copiedId === key._id ? "var(--color-muted)" : "var(--color-text)",
-                    cursor: "pointer",
-                    background: "none",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: 6,
-                    padding: "4px 10px",
-                  }}
-                >
-                  {copiedId === key._id ? "Copied!" : "Copy"}
-                </button>
-                <button
-                  onClick={() => handleDelete(key._id)}
-                  disabled={deletingId === key._id}
-                  style={{
-                    fontSize: "0.75rem",
-                    color: "#ef4444",
-                    cursor: "pointer",
-                    background: "none",
-                    border: "1px solid #ef4444",
-                    borderRadius: 6,
-                    padding: "4px 10px",
-                  }}
-                >
-                  Revoke
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    </PageContainer>
   );
 }

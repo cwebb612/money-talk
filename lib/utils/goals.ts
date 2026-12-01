@@ -1,5 +1,5 @@
 import { DatedValue, dateToTimestamp } from "./monthWindow";
-import { ActivityRecord, mapDailyLatest } from "./netWorth";
+import { HistoryRecord, mapDailyLatest } from "./netWorth";
 import { averageMonthlyChange } from "./projection";
 import { coastFireNumber, fireNumber } from "./fire";
 import { clamp } from "./math";
@@ -294,10 +294,10 @@ export function goalProgress(goal: GoalTarget, current: number, date: string): G
 
 export function buildMetricSeries(
   goal: Pick<GoalFields, "metric" | "accountIds">,
-  activities: ActivityRecord[],
+  historyEntries: HistoryRecord[],
   accountTypes: Map<string, string>
 ): DatedValue[] {
-  return mapDailyLatest(activities, (date, latestValues) => {
+  return mapDailyLatest(historyEntries, (date, latestValues) => {
     const known: GoalAccount[] = [];
     latestValues.forEach((currentValue, _id) => {
       const type = accountTypes.get(_id);

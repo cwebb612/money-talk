@@ -60,8 +60,7 @@ export default function InfoTip({ label, children }: Props) {
         onKeyDown={(e) => {
           if (e.key === "Escape") setOpen(false);
         }}
-        className="inline-flex items-center justify-center rounded-full p-0.5 focus-visible:outline-2"
-        style={{ color: "var(--color-muted)", outlineColor: "var(--color-blue)" }}
+        className="inline-flex items-center justify-center rounded-full p-0.5 text-muted transition-colors hover:text-text"
       >
         <Info size={13} />
       </button>
@@ -71,7 +70,7 @@ export default function InfoTip({ label, children }: Props) {
             ref={tipRef}
             id={id}
             role="tooltip"
-            className="rounded-lg p-3 text-xs leading-relaxed shadow-lg pointer-events-none"
+            className="overlay-surface p-3 text-xs leading-relaxed pointer-events-none"
             style={{
               position: "fixed",
               zIndex: 200,
@@ -79,9 +78,6 @@ export default function InfoTip({ label, children }: Props) {
               left: 0,
               width: TIP_WIDTH,
               visibility: "hidden",
-              backgroundColor: "var(--color-bg)",
-              border: "1px solid var(--color-border)",
-              color: "var(--color-text)",
             }}
           >
             {children}

@@ -1,7 +1,7 @@
 import { Document, Types } from "mongoose";
 import Goal, { IGoal } from "./models/goal";
 import Account from "./models/account";
-import Activity from "./models/activity";
+import HistoryEntry from "./models/historyEntry";
 import { todayString } from "../utils/filters";
 import {
   FIRE_DEBT_ERROR,
@@ -87,9 +87,9 @@ function startChanged(fields: GoalFields, previous: GoalDTO): boolean {
 
 async function valueOnDate(fields: GoalFields, accounts: GoalAccount[], date: string, today: string): Promise<number> {
   if (date >= today) return metricValue(fields, accounts);
-  const activities = await Activity.find({}, { accountId: 1, date: 1, value: 1 }).sort({ recordedAt: 1 }).lean();
+  const historyEntries = await HistoryEntry.find({}, { accountId: 1, date: 1, value: 1 }).sort({ recordedAt: 1 }).lean();
   const types = new Map(accounts.map((a) => [a._id, a.type]));
-  return valueOn(buildMetricSeries(fields, activities, types), date) ?? 0;
+  return valueOn(buildMetricSeries(fields, historyEntries, types), date) ?? 0;
 }
 
 export async function goalStart(

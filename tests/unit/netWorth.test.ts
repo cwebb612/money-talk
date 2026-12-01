@@ -31,7 +31,7 @@ describe("buildAssetLiabilitySeries", () => {
     expect(series[1]).toEqual({ date: "2026-10-01", assets: 1000, liabilities: 2800 });
   });
 
-  it("ignores activity for unknown accounts", () => {
+  it("ignores history for unknown accounts", () => {
     const series = buildAssetLiabilitySeries(
       [{ date: "2026-09-01", accountId: "deleted", value: 999 }],
       accountTypes

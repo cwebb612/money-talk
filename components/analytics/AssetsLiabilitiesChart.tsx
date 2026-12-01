@@ -3,7 +3,18 @@
 import { ComposedChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, TooltipContentProps } from "recharts";
 import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { formatUSD } from "../../lib/utils/money";
-import { GAIN_COLOR, LOSS_COLOR, TOOLTIP_STYLE, formatMonthTick, formatTooltipDate } from "./chartFormat";
+import AreaGradient from "../charts/AreaGradient";
+import ChartEmpty from "../charts/ChartEmpty";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
+import {
+  CHART_MARGIN,
+  CURSOR_LINE,
+  GAIN_COLOR,
+  LOSS_COLOR,
+  TIME_AXIS_PROPS,
+  TOOLTIP_CLASS,
+  VALUE_AXIS_PROPS,
+} from "../charts/chartTheme";
 
 export interface AssetLiabilityChartPoint {
   timestamp: number;
@@ -22,62 +33,36 @@ function BreakdownTooltip({ active, payload, label }: TooltipContentProps<ValueT
   const { assets, liabilities } = payload[0].payload as AssetLiabilityChartPoint;
 
   return (
-    <div className="text-xs px-3 py-2 flex flex-col gap-1" style={TOOLTIP_STYLE}>
-      <div style={{ color: "var(--color-muted)" }}>{formatTooltipDate(label)}</div>
+    <div className={`${TOOLTIP_CLASS} flex flex-col gap-1`}>
+      <div className="text-muted">{formatTimestamp(label)}</div>
       <div style={{ color: GAIN_COLOR }}>Assets: {formatUSD(assets)}</div>
       <div style={{ color: LOSS_COLOR }}>Liabilities: {formatUSD(liabilities)}</div>
-      <div className="font-semibold" style={{ color: "var(--color-yellow)" }}>
-        Net Worth: {formatUSD(assets - liabilities)}
-      </div>
+      <div className="font-semibold">Net Worth: {formatUSD(assets - liabilities)}</div>
     </div>
   );
 }
 
 export default function AssetsLiabilitiesChart({ data, domain, ticks }: Props) {
   if (data.length === 0) {
-    return (
-      <div
-        className="h-48 flex items-center justify-center rounded-xl"
-        style={{ backgroundColor: "var(--color-bg)", color: "var(--color-muted)" }}
-      >
-        No history yet
-      </div>
-    );
+    return <ChartEmpty>No history yet</ChartEmpty>;
   }
 
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <ComposedChart data={data} margin={CHART_MARGIN}>
         <defs>
-          <linearGradient id="assetsGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor={GAIN_COLOR} stopOpacity={0.25} />
-            <stop offset="95%" stopColor={GAIN_COLOR} stopOpacity={0} />
-          </linearGradient>
-          <linearGradient id="liabilitiesGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor={LOSS_COLOR} stopOpacity={0.25} />
-            <stop offset="95%" stopColor={LOSS_COLOR} stopOpacity={0} />
-          </linearGradient>
+          <AreaGradient id="assetsGradient" color={GAIN_COLOR} />
+          <AreaGradient id="liabilitiesGradient" color={LOSS_COLOR} />
         </defs>
         <XAxis
-          dataKey="timestamp"
-          type="number"
-          scale="time"
+          {...TIME_AXIS_PROPS}
           domain={domain ?? ["dataMin", "dataMax"]}
           ticks={ticks}
           tickFormatter={formatMonthTick}
-          tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-          axisLine={false}
-          tickLine={false}
           minTickGap={50}
         />
-        <YAxis
-          tickFormatter={(v) => formatUSD(v)}
-          tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-          axisLine={false}
-          tickLine={false}
-          width={72}
-        />
-        <Tooltip content={BreakdownTooltip} />
+        <YAxis {...VALUE_AXIS_PROPS} />
+        <Tooltip cursor={CURSOR_LINE} content={BreakdownTooltip} />
         <Area
           type="monotone"
           dataKey="assets"

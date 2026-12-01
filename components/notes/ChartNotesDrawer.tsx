@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Drawer from "../ui/Drawer";
+import { LABEL_CLASS } from "../ui/Field";
 import NoteForm from "./NoteForm";
 import NoteItem from "./NoteItem";
 import { createNote } from "./noteApi";
-import { NoteDTO, formatNoteDate } from "../../lib/utils/notes";
+import { formatDate } from "../../lib/utils/format";
+import { NoteDTO } from "../../lib/utils/notes";
 
 interface ChartNotesDrawerProps {
   date: string | null;
@@ -19,20 +21,18 @@ export default function ChartNotesDrawer({ date, notes, accountId, onClose, onCh
   const [formKey, setFormKey] = useState(0);
 
   return (
-    <Drawer open={date !== null} onClose={onClose} title={date ? formatNoteDate(date) : ""}>
+    <Drawer open={date !== null} onClose={onClose} title={date ? formatDate(date) : ""}>
       {date && (
         <div className="flex flex-col gap-4">
           {notes.length > 0 && (
-            <div>
+            <div className="-mt-3 divide-y divide-border border-b border-border">
               {notes.map((note) => (
                 <NoteItem key={note._id} note={note} onChanged={onChanged} />
               ))}
             </div>
           )}
           <div>
-            <p className="text-xs mb-2" style={{ color: "var(--color-muted)" }}>
-              Add a note
-            </p>
+            <p className={`mb-1.5 ${LABEL_CLASS}`}>Add a note</p>
             <NoteForm
               key={`${date}-${formKey}`}
               initial={{ date }}

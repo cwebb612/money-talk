@@ -3,31 +3,33 @@ import Link from "next/link";
 import { verifyToken } from "../../lib/auth/session";
 import connect from "../../lib/db/mongodb";
 import Account from "../../lib/db/models/account";
-import Activity from "../../lib/db/models/activity";
+import HistoryEntry from "../../lib/db/models/historyEntry";
 import { findNotes } from "../../lib/db/noteQueries";
 import { findGoals } from "../../lib/db/goalQueries";
 import { todayString } from "../../lib/utils/filters";
 import DashboardClient from "../../components/dashboard/DashboardClient";
+import { buttonClass } from "../../components/ui/Button";
+import Card from "../../components/ui/Card";
 import { PageContainer } from "../../components/ui/DashboardGrid";
 
 async function getDashboardData() {
   await connect();
 
-  const [accounts, activities, notes, goals] = await Promise.all([
+  const [accounts, historyEntries, notes, goals] = await Promise.all([
     Account.find().sort({ type: 1 }).lean(),
-    Activity.find().sort({ recordedAt: 1 }).lean(),
+    HistoryEntry.find().sort({ recordedAt: 1 }).lean(),
     findNotes({ datedOnly: true }),
     findGoals({ dashboardOnly: true }),
   ]);
 
   const lastUpdated =
-    activities.length > 0
-      ? activities[activities.length - 1].date
+    historyEntries.length > 0
+      ? historyEntries[historyEntries.length - 1].date
       : new Date().toLocaleDateString("en-CA");
 
   const accountLastUpdated = new Map<string, string>();
-  for (const activity of activities) {
-    accountLastUpdated.set(activity.accountId.toString(), activity.date);
+  for (const entry of historyEntries) {
+    accountLastUpdated.set(entry.accountId.toString(), entry.date);
   }
 
   return {
@@ -47,7 +49,7 @@ async function getDashboardData() {
       updatedAt: a.updatedAt instanceof Date ? a.updatedAt.toISOString() : String(a.updatedAt),
       lastUpdated: accountLastUpdated.get(a._id.toString()) ?? null,
     })),
-    activities: activities.map((act) => ({
+    historyEntries: historyEntries.map((act) => ({
       accountId: act.accountId.toString(),
       date: act.date,
       value: act.value,
@@ -65,27 +67,21 @@ export default async function DashboardPage() {
 
   if (!payload?.userId) return null;
 
-  const { accounts, activities, lastUpdated, notes, goals } = await getDashboardData();
+  const { accounts, historyEntries, lastUpdated, notes, goals } = await getDashboardData();
 
   return (
     <PageContainer>
       {accounts.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-sm mb-4" style={{ color: "var(--color-muted)" }}>
-            No accounts yet. Add your first account to start tracking.
-          </p>
-          <Link
-            href="/accounts/new"
-            className="px-6 py-2 rounded-lg font-semibold text-sm text-black"
-            style={{ backgroundColor: "var(--color-yellow)" }}
-          >
+        <Card className="py-16 text-center">
+          <p className="mb-5 text-sm text-muted">No accounts yet. Add your first account to start tracking.</p>
+          <Link href="/accounts/new" className={buttonClass()}>
             Add Account
           </Link>
-        </div>
+        </Card>
       ) : (
         <DashboardClient
           accounts={accounts}
-          activities={activities}
+          historyEntries={historyEntries}
           notes={notes}
           goals={goals}
           today={todayString()}

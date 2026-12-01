@@ -2,30 +2,32 @@ export const dynamic = "force-dynamic";
 
 import connect from "../../../lib/db/mongodb";
 import Account from "../../../lib/db/models/account";
-import Activity from "../../../lib/db/models/activity";
+import HistoryEntry from "../../../lib/db/models/historyEntry";
 import TrendsCard from "../../../components/analytics/TrendsCard";
 import GrowthCalculatorCard from "../../../components/analytics/growth/GrowthCalculatorCard";
 import MonthlyChangeCard from "../../../components/analytics/MonthlyChangeCard";
 import AssetsLiabilitiesCard from "../../../components/analytics/AssetsLiabilitiesCard";
 import { buildNetWorthSeries, buildAssetLiabilitySeries, currentTotals } from "../../../lib/utils/netWorth";
+import Badge from "../../../components/ui/Badge";
+import PageHeader from "../../../components/ui/PageHeader";
 import { PageContainer, DashboardGrid, GridModule } from "../../../components/ui/DashboardGrid";
 
 async function getAnalyticsData() {
   await connect();
 
   const accounts = await Account.find().lean();
-  const activities = await Activity.find().sort({ recordedAt: 1 }).lean();
+  const historyEntries = await HistoryEntry.find().sort({ recordedAt: 1 }).lean();
 
   const accountTypes = new Map(accounts.map((a) => [a._id.toString(), a.type]));
-  const chartData = buildNetWorthSeries(activities, accountTypes);
-  const assetLiabilitySeries = buildAssetLiabilitySeries(activities, accountTypes);
+  const chartData = buildNetWorthSeries(historyEntries, accountTypes);
+  const assetLiabilitySeries = buildAssetLiabilitySeries(historyEntries, accountTypes);
 
   // Per-account history
   const accountHistoryMap = new Map<string, { date: string; value: number }[]>();
-  for (const activity of activities) {
-    const id = activity.accountId.toString();
+  for (const entry of historyEntries) {
+    const id = entry.accountId.toString();
     if (!accountHistoryMap.has(id)) accountHistoryMap.set(id, []);
-    accountHistoryMap.get(id)!.push({ date: activity.date, value: activity.value });
+    accountHistoryMap.get(id)!.push({ date: entry.date, value: entry.value });
   }
 
   const accountData = accounts.map((a) => ({
@@ -42,13 +44,8 @@ export default async function AnalyticsPage() {
   const { chartData, accountData, assetLiabilitySeries, totals } = await getAnalyticsData();
 
   return (
-    <PageContainer className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-4xl font-bold" style={{ color: "var(--color-text)" }}>Analytics</h1>
-        <span className="text-sm font-semibold px-2 py-1 rounded" style={{ backgroundColor: "rgba(245,158,11,0.15)", color: "var(--color-yellow)" }}>
-          beta
-        </span>
-      </div>
+    <PageContainer>
+      <PageHeader title="Analytics" badge={<Badge>Beta</Badge>} />
       <DashboardGrid>
         <GridModule span="half" stretch>
           <TrendsCard chartData={chartData} accountData={accountData} />

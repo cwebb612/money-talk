@@ -10,7 +10,16 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { formatUSD } from "../../lib/utils/money";
-import { TOOLTIP_STYLE, formatMonthTick, formatTooltipDate } from "./chartFormat";
+import AreaGradient from "../charts/AreaGradient";
+import ChartEmpty from "../charts/ChartEmpty";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
+import {
+  BRAND_COLOR,
+  CHART_MARGIN,
+  TIME_AXIS_PROPS,
+  TOOLTIP_PROPS,
+  VALUE_AXIS_PROPS,
+} from "../charts/chartTheme";
 
 export interface SinglePoint {
   timestamp: number;
@@ -42,14 +51,7 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
   const isEmpty = mode === "all" ? singleData.length === 0 : multiData.length === 0;
 
   if (isEmpty) {
-    return (
-      <div
-        className="h-48 flex items-center justify-center rounded-xl"
-        style={{ backgroundColor: "var(--color-bg)", color: "var(--color-muted)" }}
-      >
-        No history yet
-      </div>
-    );
+    return <ChartEmpty>No history yet</ChartEmpty>;
   }
 
   const data = mode === "all" ? singleData : multiData;
@@ -58,15 +60,10 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
 
   const xAxis = (
     <XAxis
-      dataKey="timestamp"
-      type="number"
-      scale="time"
+      {...TIME_AXIS_PROPS}
       domain={xDomain}
       ticks={ticks}
       tickFormatter={formatMonthTick}
-      tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-      axisLine={false}
-      tickLine={false}
       minTickGap={50}
     />
   );
@@ -74,41 +71,33 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
   if (mode === "all") {
     return (
       <ResponsiveContainer width="100%" height={300}>
-        <ComposedChart data={singleData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <ComposedChart data={singleData} margin={CHART_MARGIN}>
           <defs>
-            <linearGradient id="trendsGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
-            </linearGradient>
+            <AreaGradient id="trendsGradient" color={BRAND_COLOR} />
           </defs>
           {xAxis}
-          <YAxis hide />
+          <YAxis {...VALUE_AXIS_PROPS} />
           <Tooltip
-            contentStyle={TOOLTIP_STYLE}
-            labelFormatter={formatTooltipDate}
-            formatter={(val: unknown, name: unknown) => {
-              const formatted = formatUSD(val as number);
-              if (name === "trend") return [formatted, "Trend"];
-              if (name === "projection") return [formatted, "Projection"];
-              return [formatted, "Net Worth"];
-            }}
+            {...TOOLTIP_PROPS}
+            labelFormatter={formatTimestamp}
+            formatter={(val: unknown, name: unknown) => [formatUSD(val as number), name === "trend" ? "Trend" : "Net Worth"]}
           />
           <Area
             type="monotone"
             dataKey="value"
-            stroke="var(--color-yellow)"
+            stroke={BRAND_COLOR}
             strokeWidth={2}
             fill="url(#trendsGradient)"
             dot={false}
-            activeDot={{ r: 4, fill: "var(--color-yellow)" }}
+            activeDot={{ r: 4, fill: BRAND_COLOR }}
             connectNulls={false}
           />
           <Line
             type="monotone"
             dataKey="trend"
-            stroke="#f59e0b"
+            stroke={BRAND_COLOR}
             strokeWidth={1}
-            strokeOpacity={0.35}
+            strokeOpacity={0.5}
             dot={false}
             activeDot={false}
             connectNulls
@@ -120,18 +109,12 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
 
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <ComposedChart data={multiData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <ComposedChart data={multiData} margin={CHART_MARGIN}>
         {xAxis}
-        <YAxis
-          tickFormatter={(v) => formatUSD(v)}
-          tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-          axisLine={false}
-          tickLine={false}
-          width={72}
-        />
+        <YAxis {...VALUE_AXIS_PROPS} />
         <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          labelFormatter={formatTooltipDate}
+          {...TOOLTIP_PROPS}
+          labelFormatter={formatTimestamp}
           formatter={(val: unknown, name: unknown) => {
             const acc = accounts.find((a) => a.id === name);
             return [formatUSD(val as number), acc?.name ?? String(name)];

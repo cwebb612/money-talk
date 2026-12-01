@@ -9,6 +9,11 @@ import {
   ResponsiveContainer,
   Area,
 } from "recharts";
+import AreaGradient from "../charts/AreaGradient";
+import ChartEmpty from "../charts/ChartEmpty";
+import { formatTimestamp } from "../../lib/utils/format";
+import { BRAND_COLOR, CHART_MARGIN, CURSOR_LINE, TIME_AXIS_PROPS, TOOLTIP_CLASS, VALUE_AXIS_PROPS } from "../charts/chartTheme";
+import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import { formatUSD } from "../../lib/utils/money";
 import { NoteDTO, attachNotesToSeries } from "../../lib/utils/notes";
 import ChartNotesDrawer from "../notes/ChartNotesDrawer";
@@ -33,23 +38,10 @@ interface NetWorthChartProps {
 
 const MAX_TOOLTIP_NOTES = 3;
 
-function dateToTimestamp(dateStr: string) {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(year, month - 1, day).getTime();
-}
-
 function formatTick(ts: number) {
   return new Date(ts).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-  });
-}
-
-function formatTooltipDate(ts: number) {
-  return new Date(ts).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
   });
 }
 
@@ -67,29 +59,26 @@ function ChartTooltip({ active, payload, seriesLabel, clickable }: ChartTooltipP
   const hiddenCount = point.notes.length - shownNotes.length;
 
   return (
-    <div
-      className="rounded-lg px-3 py-2 text-sm"
-      style={{ backgroundColor: "var(--color-card)", color: "var(--color-text)", maxWidth: 280, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}
-    >
-      <p className="text-xs" style={{ color: "var(--color-muted)" }}>{formatTooltipDate(point.timestamp)}</p>
+    <div className={`${TOOLTIP_CLASS} max-w-70`}>
+      <p className="text-muted">{formatTimestamp(point.timestamp)}</p>
       <p>
         {seriesLabel}: <span className="font-semibold">{formatUSD(point.value)}</span>
       </p>
       {shownNotes.length > 0 && (
-        <div className="mt-2 pt-2 flex flex-col gap-1.5" style={{ borderTop: "1px solid var(--color-border)" }}>
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2">
           {shownNotes.map((note) => (
-            <p key={note._id} className="text-xs line-clamp-3 whitespace-pre-wrap">
-              {note.accountName && <span style={{ color: "var(--color-yellow)" }}>{note.accountName}: </span>}
+            <p key={note._id} className="line-clamp-3 whitespace-pre-wrap">
+              {note.accountName && <span className="font-medium">{note.accountName}: </span>}
               {note.body}
             </p>
           ))}
           {hiddenCount > 0 && (
-            <p className="text-xs" style={{ color: "var(--color-muted)" }}>+{hiddenCount} more</p>
+            <p className="text-muted">+{hiddenCount} more</p>
           )}
         </div>
       )}
       {clickable && (
-        <p className="text-xs mt-2" style={{ color: "var(--color-muted)" }}>
+        <p className="mt-2 text-muted">
           {point.notes.length > 0 ? "Click to view notes" : "Click to add a note"}
         </p>
       )}
@@ -113,7 +102,7 @@ function NoteDot({ cx, cy, index, payload }: NoteDotProps) {
       cy={cy}
       r={5}
       fill="var(--color-card)"
-      stroke="var(--color-yellow)"
+      stroke={BRAND_COLOR}
       strokeWidth={2}
     />
   );
@@ -129,14 +118,7 @@ export default function NetWorthChart({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   if (data.length === 0) {
-    return (
-      <div
-        className="h-48 flex items-center justify-center rounded-xl"
-        style={{ backgroundColor: "var(--color-bg)", color: "var(--color-muted)" }}
-      >
-        No history yet
-      </div>
-    );
+    return <ChartEmpty>No history yet</ChartEmpty>;
   }
 
   const clickable = onNotesChanged != null;
@@ -155,40 +137,32 @@ export default function NetWorthChart({
 
   return (
     <>
-      <div style={{ cursor: clickable ? "pointer" : undefined }}>
+      <div className={clickable ? "*:cursor-pointer" : ""}>
         <ResponsiveContainer width="100%" height={300}>
           <AreaChart
             data={chartData}
-            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+            margin={CHART_MARGIN}
             onClick={clickable ? handleClick : undefined}
           >
             <defs>
-              <linearGradient id="netWorthGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
-              </linearGradient>
+              <AreaGradient id="netWorthGradient" color={BRAND_COLOR} />
             </defs>
             <XAxis
-              dataKey="timestamp"
-              type="number"
-              scale="time"
+              {...TIME_AXIS_PROPS}
               domain={domain}
               tickFormatter={formatTick}
-              tick={{ fill: "var(--color-muted)", fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
               minTickGap={50}
             />
-            <YAxis hide />
-            <Tooltip content={<ChartTooltip seriesLabel={label} clickable={clickable} />} />
+            <YAxis {...VALUE_AXIS_PROPS} />
+            <Tooltip cursor={CURSOR_LINE} content={<ChartTooltip seriesLabel={label} clickable={clickable} />} />
             <Area
               type="monotone"
               dataKey="value"
-              stroke="var(--color-yellow)"
+              stroke={BRAND_COLOR}
               strokeWidth={2}
               fill="url(#netWorthGradient)"
               dot={NoteDot}
-              activeDot={{ r: 4, fill: "var(--color-yellow)" }}
+              activeDot={{ r: 4, fill: BRAND_COLOR }}
               isAnimationActive={false}
             />
           </AreaChart>

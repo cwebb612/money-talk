@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "../../../../../lib/auth/session";
 import connect from "../../../../../lib/db/mongodb";
 import Account from "../../../../../lib/db/models/account";
-import Activity from "../../../../../lib/db/models/activity";
+import HistoryEntry from "../../../../../lib/db/models/historyEntry";
 import { calculateAccountValue } from "../../../../../lib/utils/money";
 import { Types } from "mongoose";
 import YahooFinance from "yahoo-finance2";
@@ -56,7 +56,7 @@ export async function POST(
   account.currentValue = calculateAccountValue({ type: account.type, holdings: updatedHoldings });
   await account.save();
 
-  await Activity.create({
+  await HistoryEntry.create({
     accountId: account._id,
     value: account.currentValue,
     holdings: updatedHoldings,

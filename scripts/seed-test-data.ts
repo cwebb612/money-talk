@@ -1,7 +1,7 @@
 /**
  * Seed script — development and QA use ONLY.
  *
- * Deletes ALL accounts and activity records, then inserts synthetic data
+ * Deletes ALL accounts and history records, then inserts synthetic data
  * spanning Jan 2020 – Jun 2026 (78 monthly snapshots × 8 accounts).
  *
  * NEVER run this against a production database. See CLAUDE.md for details.
@@ -45,7 +45,7 @@ if (!process.argv.includes("--confirm")) {
 ║       ⚠  DESTRUCTIVE OPERATION — READ CAREFULLY  ⚠          ║
 ╚══════════════════════════════════════════════════════════════╝
 
-This script PERMANENTLY DELETES all accounts and activity data,
+This script PERMANENTLY DELETES all accounts and history data,
 then replaces them with synthetic test fixtures.
 
   MONGO_URL:     ${url}
@@ -62,7 +62,7 @@ Re-run with --confirm only against a test or dev database:
 // ─── Models ───────────────────────────────────────────────────────────────────
 
 import Account from "../lib/db/models/account";
-import Activity from "../lib/db/models/activity";
+import HistoryEntry from "../lib/db/models/historyEntry";
 
 // ─── Deterministic PRNG (LCG) ────────────────────────────────────────────────
 
@@ -237,9 +237,9 @@ async function main(): Promise<void> {
 
   const [{ deletedCount: da }, { deletedCount: dact }] = await Promise.all([
     Account.deleteMany({}),
-    Activity.deleteMany({}),
+    HistoryEntry.deleteMany({}),
   ]);
-  console.log(`Cleared ${da} account(s) and ${dact} activity record(s).`);
+  console.log(`Cleared ${da} account(s) and ${dact} history record(s).`);
 
   const dates = generateMonthlyDates(); // 78 entries
   const lastIdx = dates.length - 1;
@@ -375,15 +375,15 @@ async function main(): Promise<void> {
     { def: investmentDefs[2], doc: robinhood },
   ];
 
-  // ── Generate activity records ────────────────────────────────────────────────
+  // ── Generate history records ────────────────────────────────────────────────
 
-  const activityDocs: object[] = [];
+  const historyDocs: object[] = [];
 
   for (let i = 0; i < dates.length; i++) {
     const date = dates[i];
     const recordedAt = new Date(date + "T12:00:00Z");
 
-    activityDocs.push(
+    historyDocs.push(
       { accountId: checking._id,   value: checkingVals[i],   holdings: [], date, recordedAt },
       { accountId: hysa._id,       value: hysaVals[i],       holdings: [], date, recordedAt },
       { accountId: mortgage._id,   value: mortgageVals[i],   holdings: [], date, recordedAt },
@@ -398,13 +398,13 @@ async function main(): Promise<void> {
         pricePerUnit: parseFloat(prices[h.ticker][i].toFixed(2)),
       }));
       const value = holdingSnaps.reduce((sum, h) => sum + h.quantity * h.pricePerUnit, 0);
-      activityDocs.push({ accountId: doc._id, value, holdings: holdingSnaps, date, recordedAt });
+      historyDocs.push({ accountId: doc._id, value, holdings: holdingSnaps, date, recordedAt });
     }
   }
 
-  await Activity.insertMany(activityDocs);
+  await HistoryEntry.insertMany(historyDocs);
   console.log(
-    `Inserted ${activityDocs.length} activity records ` +
+    `Inserted ${historyDocs.length} history records ` +
     `(${dates.length} months × 8 accounts).`
   );
 

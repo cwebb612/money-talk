@@ -1,19 +1,12 @@
 "use client";
 
-import AccountCard from "../accounts/AccountCard";
-import { IAccount } from "../../lib/db/models/account";
+import AccountRow from "../accounts/AccountRow";
+import { AccountSummary } from "../accounts/accountTypes";
+import Card, { CardHeader, CardTitle } from "../ui/Card";
 import { formatUSD } from "../../lib/utils/money";
 
-export type AccountDoc = {
-  _id: string;
-  name: string;
-  type: IAccount["type"];
-  currentValue: number;
-  lastUpdated?: string | null;
-};
-
 interface AccountBreakdownProps {
-  accounts: AccountDoc[];
+  accounts: AccountSummary[];
   checked: Set<string>;
   onToggle: (id: string) => void;
 }
@@ -30,7 +23,7 @@ export default function AccountBreakdown({ accounts, checked, onToggle }: Accoun
     .reduce((sum, a) => sum + a.currentValue, 0);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div className="grid grid-cols-1 desktop:grid-cols-2 gap-6 items-start">
       <Section title="Assets" total={assetTotal} accounts={assets} checked={checked} onToggle={onToggle} />
       {liabilities.length > 0 && (
         <Section title="Liabilities" total={liabilityTotal} accounts={liabilities} checked={checked} onToggle={onToggle} />
@@ -48,28 +41,22 @@ function Section({
 }: {
   title: string;
   total: number;
-  accounts: AccountDoc[];
+  accounts: AccountSummary[];
   checked: Set<string>;
   onToggle: (id: string) => void;
 }) {
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: "var(--color-muted)" }}>
-          {title}
-        </h2>
-        <span className="text-sm font-medium pr-4" style={{ color: "var(--color-text)" }}>
-          {formatUSD(total)}
-        </span>
-      </div>
+    <Card padded={false}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <span className="text-base font-semibold tabular-nums">{formatUSD(total)}</span>
+      </CardHeader>
       {accounts.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-          No {title.toLowerCase()} yet
-        </p>
+        <p className="px-5 tablet:px-6 py-4 text-sm text-muted">No {title.toLowerCase()} yet</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="divide-y divide-border">
           {accounts.map((account) => (
-            <AccountCard
+            <AccountRow
               key={account._id}
               account={account}
               checked={checked.has(account._id)}
@@ -78,6 +65,6 @@ function Section({
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

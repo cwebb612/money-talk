@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import AccountForm, { AccountFormData } from "../../../../components/accounts/AccountForm";
 import Card from "../../../../components/ui/Card";
+import { PageContainer } from "../../../../components/ui/DashboardGrid";
+import PageHeader from "../../../../components/ui/PageHeader";
 
 export default function NewAccountPage() {
   const router = useRouter();
@@ -24,18 +25,11 @@ export default function NewAccountPage() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold" style={{ color: "var(--color-text)" }}>
-          Add Account
-        </h1>
-        <Link href="/" className="text-sm" style={{ color: "var(--color-muted)" }}>
-          ← Back
-        </Link>
-      </div>
+    <PageContainer width="narrow">
+      <PageHeader title="Add Account" showBack />
       <Card>
         <AccountForm onSubmit={handleSubmit} submitLabel="Create Account" />
       </Card>
-    </div>
+    </PageContainer>
   );
 }

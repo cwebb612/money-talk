@@ -24,8 +24,7 @@ export default function HoverHint({ hint, children }: Props) {
         <span
           id={id}
           role="tooltip"
-          className="absolute right-0 top-full mt-1 z-20 w-max max-w-56 rounded-lg px-2.5 py-1.5 text-xs leading-snug shadow-lg pointer-events-none"
-          style={{ backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)", color: "var(--color-text)" }}
+          className="absolute right-0 top-full mt-1 z-20 w-max max-w-56 overlay-surface px-2.5 py-1.5 text-xs leading-snug pointer-events-none"
         >
           {hint}
         </span>

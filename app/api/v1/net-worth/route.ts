@@ -39,7 +39,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateApiKey } from "../../../../lib/auth/apiKey";
 import connect from "../../../../lib/db/mongodb";
-import Activity from "../../../../lib/db/models/activity";
+import HistoryEntry from "../../../../lib/db/models/historyEntry";
 import Account from "../../../../lib/db/models/account";
 import { buildNetWorthSeries } from "../../../../lib/utils/netWorth";
 
@@ -64,8 +64,8 @@ export async function GET(request: NextRequest) {
   const accounts = await Account.find().select("_id type").lean();
   const accountTypes = new Map(accounts.map((a) => [a._id.toString(), a.type]));
 
-  const activities = await Activity.find(matchStage).sort({ recordedAt: 1 }).lean();
+  const historyEntries = await HistoryEntry.find(matchStage).sort({ recordedAt: 1 }).lean();
 
-  const result = buildNetWorthSeries(activities, accountTypes);
+  const result = buildNetWorthSeries(historyEntries, accountTypes);
   return NextResponse.json(result);
 }
