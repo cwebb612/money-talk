@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Card from "../ui/Card";
+import Button from "../ui/Button";
+import Card, { CardTitle } from "../ui/Card";
+import IconButton from "../ui/IconButton";
 import AccountForm, { AccountFormData } from "./AccountForm";
 import { AccountType } from "../../lib/db/models/account";
 import { X } from "lucide-react";
@@ -48,36 +50,22 @@ export default function AccountReconcileCard({ account, onUpdate, onRefreshPrice
 
   return (
     <Card>
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold" style={{ color: "var(--color-text)" }}>
-          {editing ? "Edit Account" : "Reconcile"}
-        </h3>
-        {editing ? <button onClick={cancelEditing}>
-            <X />
-        </button> : undefined}
-        {!editing && (
+      <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <CardTitle>{editing ? "Edit Account" : "Reconcile"}</CardTitle>
+        {editing ? (
+          <IconButton label="Cancel" onClick={cancelEditing} className="-mr-2">
+            <X size={18} />
+          </IconButton>
+        ) : (
           <div className="flex items-center gap-2">
             {isInvestment && (
-              <button
-                onClick={handleRefreshPrices}
-                disabled={refreshing}
-                className="text-sm px-3 py-1 rounded-full"
-                style={{
-                  border: "1px solid var(--color-yellow)",
-                  color: refreshing ? "var(--color-muted)" : "var(--color-yellow)",
-                  opacity: refreshing ? 0.6 : 1,
-                }}
-              >
+              <Button variant="secondary" size="sm" onClick={handleRefreshPrices} disabled={refreshing}>
                 {refreshing ? "Refreshing…" : "Refresh Prices"}
-              </button>
+              </Button>
             )}
-            <button
-              onClick={() => setEditing(true)}
-              className="text-sm px-3 py-1 rounded-full"
-              style={{ border: "1px solid var(--color-border)", color: "var(--color-text)" }}
-            >
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               Update Account
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -97,7 +85,7 @@ export default function AccountReconcileCard({ account, onUpdate, onRefreshPrice
           showDateField
         />
       ) : (
-        <p className="text-sm" style={{ color: "var(--color-muted)" }}>
+        <p className="text-sm text-muted">
           Click &ldquo;Update Account&rdquo; to reconcile this account.
         </p>
       )}

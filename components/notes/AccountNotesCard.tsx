@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Card from "../ui/Card";
+import Card, { CardTitle } from "../ui/Card";
 import NoteForm from "./NoteForm";
 import NoteItem from "./NoteItem";
 import { createNote } from "./noteApi";
@@ -25,16 +25,14 @@ export default function AccountNotesCard({ accountId, notes, onChanged }: Accoun
 
   return (
     <Card>
-      <h3 className="text-sm font-semibold mb-4" style={{ color: "var(--color-text)" }}>
-        Notes
-      </h3>
+      <CardTitle>Notes</CardTitle>
 
       {notes.length === 0 ? (
-        <p className="text-sm mb-4" style={{ color: "var(--color-muted)" }}>
+        <p className="mt-3 mb-4 text-sm text-muted">
           No notes for this account yet.
         </p>
       ) : (
-        <div ref={feedRef} className="mb-4 overflow-y-auto" style={{ maxHeight: 420 }}>
+        <div ref={feedRef} className="mt-2 mb-4 max-h-105 divide-y divide-border overflow-y-auto border-b border-border pr-2">
           {feed.map((note) => (
             <NoteItem key={note._id} note={note} onChanged={onChanged} showAccount={false} />
           ))}

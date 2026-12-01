@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "../../../lib/auth/session";
 import connect from "../../../lib/db/mongodb";
 import Account from "../../../lib/db/models/account";
-import Activity from "../../../lib/db/models/activity";
+import HistoryEntry from "../../../lib/db/models/historyEntry";
 import { calculateAccountValue } from "../../../lib/utils/money";
 
 async function getUserId(): Promise<string | null> {
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
   account.currentValue = currentValue;
   await account.save();
 
-  await Activity.create({
+  await HistoryEntry.create({
     accountId: account._id,
     value: currentValue,
     holdings: account.holdings ?? [],

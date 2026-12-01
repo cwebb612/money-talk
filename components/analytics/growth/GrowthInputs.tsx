@@ -1,10 +1,10 @@
 "use client";
 
-import { ReactNode } from "react";
-import PillToggle from "../../ui/PillToggle";
+import SegmentedControl from "../../ui/SegmentedControl";
+import TextButton from "../../ui/TextButton";
 import NumberField from "../../ui/NumberField";
 import InfoTip from "../../ui/InfoTip";
-import { GAIN_COLOR, LOSS_COLOR } from "../chartFormat";
+import { GAIN_COLOR, LOSS_COLOR } from "../../charts/chartTheme";
 import { formatWholeUSD } from "../../../lib/utils/money";
 import { AccountTotals } from "../../../lib/utils/netWorth";
 import { GrowthSettings, MAX_YEARS, START_SOURCE_LABELS } from "./settings";
@@ -17,8 +17,8 @@ const RETURN_LEVELS = [
   { upTo: 4, label: "Conservative", color: "var(--color-text)" },
   { upTo: 6, label: "Moderate", color: "var(--color-text)" },
   { upTo: 8, label: "Historically typical", color: GAIN_COLOR },
-  { upTo: 11, label: "Optimistic", color: "var(--color-yellow)" },
-  { upTo: 14, label: "Aggressive", color: "var(--color-yellow)" },
+  { upTo: 11, label: "Optimistic", color: "var(--color-warning)" },
+  { upTo: 14, label: "Aggressive", color: "var(--color-warning)" },
   { upTo: Infinity, label: "Speculative", color: LOSS_COLOR },
 ];
 
@@ -34,19 +34,6 @@ function describeReturn(rate: number) {
   return RETURN_LEVELS.find((level) => rate <= level.upTo)!;
 }
 
-function LinkButton({ onClick, className, title, children }: {
-  onClick: () => void;
-  className: string;
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button type="button" onClick={onClick} title={title} className={`text-xs underline ${className}`} style={{ color: "var(--color-yellow)" }}>
-      {children}
-    </button>
-  );
-}
-
 interface Props {
   settings: GrowthSettings;
   start: number;
@@ -60,21 +47,21 @@ export default function GrowthInputs({ settings, start, totals, averageMonthly, 
   const sourceValue = settings.startOverride === null ? settings.startSource : "custom";
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <PillToggle
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
+        <SegmentedControl
           ariaLabel="Starting amount source"
           value={sourceValue}
-          options={[...SOURCE_OPTIONS]}
+          options={SOURCE_OPTIONS}
           onChange={(value) =>
             onChange(value === "custom" ? { startOverride: start } : { startSource: value, startOverride: null })
           }
         />
         <NumberField inline integer label="Starting amount" prefix="$" value={start} onChange={(value) => onChange({ startOverride: value })} />
         {settings.startOverride !== null && (
-          <LinkButton className="self-end" onClick={() => onChange({ startOverride: null })}>
+          <TextButton className="self-end text-xs" onClick={() => onChange({ startOverride: null })}>
             Reset to actual {START_SOURCE_LABELS[settings.startSource].toLowerCase()} ({formatWholeUSD(totals[settings.startSource])})
-          </LinkButton>
+          </TextButton>
         )}
       </div>
 
@@ -103,7 +90,7 @@ export default function GrowthInputs({ settings, start, totals, averageMonthly, 
         </span>
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             label="Monthly contribution"
@@ -134,13 +121,13 @@ export default function GrowthInputs({ settings, start, totals, averageMonthly, 
           />
         </div>
         {averageMonthly > 0 && (
-          <LinkButton
-            className="self-start"
+          <TextButton
+            className="self-start text-xs"
             title="Average net-worth change over the last 12 months. It includes market gains."
             onClick={() => onChange({ monthlyContribution: averageMonthly })}
           >
             Use my 12-month average: {formatWholeUSD(averageMonthly)}/mo
-          </LinkButton>
+          </TextButton>
         )}
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Drawer from "../ui/Drawer";
+import { LABEL_CLASS } from "../ui/Field";
 import NoteForm from "./NoteForm";
 import NoteItem from "./NoteItem";
 import { createNote } from "./noteApi";
@@ -23,16 +24,14 @@ export default function ChartNotesDrawer({ date, notes, accountId, onClose, onCh
       {date && (
         <div className="flex flex-col gap-4">
           {notes.length > 0 && (
-            <div>
+            <div className="-mt-3 divide-y divide-border border-b border-border">
               {notes.map((note) => (
                 <NoteItem key={note._id} note={note} onChanged={onChanged} />
               ))}
             </div>
           )}
           <div>
-            <p className="text-xs mb-2" style={{ color: "var(--color-muted)" }}>
-              Add a note
-            </p>
+            <p className={`mb-1.5 ${LABEL_CLASS}`}>Add a note</p>
             <NoteForm
               key={`${date}-${formKey}`}
               initial={{ date }}

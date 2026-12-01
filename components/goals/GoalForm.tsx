@@ -1,11 +1,14 @@
 "use client";
 
-import { ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Archive, CircleCheck, Trash2 } from "lucide-react";
 import Button from "../ui/Button";
+import Field, { LABEL_CLASS } from "../ui/Field";
+import FormError from "../ui/FormError";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
-import PillToggle from "../ui/PillToggle";
+import SegmentedControl from "../ui/SegmentedControl";
+import Textarea from "../ui/Textarea";
 import NumberField from "../ui/NumberField";
 import InfoTip from "../ui/InfoTip";
 import Popconfirm from "../ui/Popconfirm";
@@ -46,41 +49,6 @@ interface Props extends GoalFormActions {
   submitLabel: string;
   onSubmit: (fields: GoalFields) => Promise<void>;
   onCancel: () => void;
-}
-
-const mutedStyle = { color: "var(--color-muted)" };
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5 min-w-0">
-      <label htmlFor={htmlFor} className="text-xs" style={mutedStyle}>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function SecondaryButton({ onClick, disabled, danger, children }: {
-  onClick?: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${danger ? "hover:bg-red-500/10" : ""}`}
-      style={{
-        border: `1px solid ${danger ? "var(--color-red)" : "var(--color-border)"}`,
-        color: danger ? "var(--color-red)" : "var(--color-text)",
-      }}
-    >
-      {children}
-    </button>
-  );
 }
 
 export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onCancel, onComplete, onArchive, onDelete }: Props) {
@@ -171,16 +139,15 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
 
       {fields.metric === "accounts" && (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-          <legend className="text-xs mb-1.5" style={mutedStyle}>
+          <legend className={`mb-1.5 ${LABEL_CLASS}`}>
             Accounts
           </legend>
           {accounts.map((account) => (
-            <label key={account._id} className="flex items-center gap-2 text-sm" style={{ color: "var(--color-text)" }}>
+            <label key={account._id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={fields.accountIds.includes(account._id)}
                 onChange={() => toggleAccount(account._id)}
-                style={{ accentColor: "var(--color-yellow)" }}
               />
               {account.name}
             </label>
@@ -192,17 +159,17 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
         {!percent && (
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <span className="text-xs" style={mutedStyle}>
+              <span className={LABEL_CLASS}>
                 Target
               </span>
-              <PillToggle
+              <SegmentedControl
                 ariaLabel="Target type"
                 value={pickedMode}
                 options={modes.map((m) => ({ value: m, label: TARGET_MODE_LABELS[m] }))}
                 onChange={setMode}
               />
             </div>
-            <p className="text-xs" style={mutedStyle}>
+            <p className="text-xs text-muted">
               {targetModeDescription(fields.targetMode, direction)}
             </p>
           </div>
@@ -210,16 +177,16 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
 
         {isFireMode(fields.targetMode) && (
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="flex items-center gap-1.5 text-xs" style={mutedStyle}>
+            <span className={`flex items-center gap-1.5 ${LABEL_CLASS}`}>
               FIRE type
               <InfoTip label="About FIRE types">
                 Full FIRE: invest enough to live on your investments now. Coast FIRE: invest enough that growth alone gets you to FIRE by your retirement age.
               </InfoTip>
             </span>
-            <PillToggle
+            <SegmentedControl
               ariaLabel="FIRE type"
               value={fields.targetMode}
-              options={[...FIRE_TYPES]}
+              options={FIRE_TYPES}
               onChange={(mode) => set({ targetMode: mode })}
             />
           </div>
@@ -262,7 +229,6 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
                 value={fields.startDate ?? today}
                 max={today}
                 onChange={(e) => set({ startDate: e.target.value || today })}
-                className="h-9 py-0"
               />
             </Field>
           )}
@@ -297,8 +263,8 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
         </div>
 
         {(isEmergencyFund || fields.targetMode === "growing" || isFireMode(fields.targetMode)) && (
-          <p className="text-xs" style={mutedStyle}>
-            Target today: <span style={{ color: "var(--color-text)" }}>{formatGoalValue(fields.metric, targetToday)}</span>
+          <p className="text-xs text-muted">
+            Target today: <span className="font-medium text-text">{formatGoalValue(fields.metric, targetToday)}</span>
           </p>
         )}
       </div>
@@ -313,62 +279,49 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
             onChange={(e) => set({ targetDate: e.target.value || null })}
           />
         </Field>
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <span className="text-xs" style={mutedStyle}>
-            Color
-          </span>
+        <Field label="Color">
           <GoalColorPicker value={fields.color} onChange={(color) => set({ color })} />
-        </div>
+        </Field>
       </div>
 
       <Field label="Notes" htmlFor={notesId}>
-        <textarea
+        <Textarea
           id={notesId}
           value={fields.notes}
           maxLength={GOAL_NOTES_MAX_LENGTH}
           onChange={(e) => set({ notes: e.target.value })}
           rows={2}
-          className="outline-none border border-[var(--color-border)] focus:border-[var(--color-blue)] transition-colors"
-          style={{
-            width: "100%",
-            padding: "8px 12px",
-            borderRadius: 8,
-            backgroundColor: "var(--color-bg)",
-            color: "var(--color-text)",
-            fontSize: "0.875rem",
-            resize: "vertical",
-          }}
         />
       </Field>
 
-      {error && <p className="text-sm" style={{ color: "var(--color-red)" }}>{error}</p>}
+      <FormError message={error} />
 
       <div className="flex items-center gap-2 flex-wrap">
-        <Button type="submit" disabled={!canSave} className="py-1.5">
+        <Button type="submit" disabled={!canSave}>
           {saving ? "Saving…" : submitLabel}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} className="py-1.5">
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {onComplete && (
-            <SecondaryButton onClick={() => run(onComplete)} disabled={saving}>
+            <Button variant="secondary" size="sm" onClick={() => run(onComplete)} disabled={saving}>
               <CircleCheck size={14} />
               Mark complete
-            </SecondaryButton>
+            </Button>
           )}
           {onArchive && (
-            <SecondaryButton onClick={() => run(onArchive)} disabled={saving}>
+            <Button variant="secondary" size="sm" onClick={() => run(onArchive)} disabled={saving}>
               <Archive size={14} />
               Archive
-            </SecondaryButton>
+            </Button>
           )}
           {onDelete && (
             <Popconfirm title="Delete this goal?" onConfirm={() => run(onDelete)}>
-              <SecondaryButton danger>
+              <Button variant="dangerOutline" size="sm">
                 <Trash2 size={14} />
                 Delete
-              </SecondaryButton>
+              </Button>
             </Popconfirm>
           )}
         </div>

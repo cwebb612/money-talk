@@ -2,6 +2,7 @@
 
 import { ReactNode, useId, useState } from "react";
 import { formatNumeric, parseNumeric } from "../../lib/utils/money";
+import { LABEL_CLASS } from "./Field";
 import { clamp } from "../../lib/utils/math";
 
 interface Props {
@@ -31,15 +32,8 @@ export default function NumberField(props: Props) {
   }
 
   const box = (
-    <div
-      className={`flex items-center gap-1 rounded-lg px-2.5 h-9 focus-within:ring-2 ${inline ? "w-32" : ""}`}
-      style={{
-        backgroundColor: "var(--color-bg)",
-        border: "1px solid var(--color-border)",
-        ["--tw-ring-color" as string]: "var(--color-blue)",
-      }}
-    >
-      {prefix && <span className="text-sm" style={{ color: "var(--color-muted)" }}>{prefix}</span>}
+    <div className={`field-control flex items-center gap-1 px-3 h-9 ${inline ? "max-w-36" : ""}`}>
+      {prefix && <span className="text-muted">{prefix}</span>}
       <input
         id={id}
         type="text"
@@ -57,18 +51,17 @@ export default function NumberField(props: Props) {
           commit(e.target.value);
           setDraft(null);
         }}
-        className={`flex-1 min-w-0 bg-transparent outline-none text-sm tabular-nums ${inline ? "text-right" : ""}`}
-        style={{ color: "var(--color-text)" }}
+        className={`flex-1 min-w-0 bg-transparent outline-none ${inline ? "text-right" : ""}`}
       />
-      {suffix && <span className="text-sm" style={{ color: "var(--color-muted)" }}>{suffix}</span>}
+      {suffix && <span className="text-muted">{suffix}</span>}
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <div className={inline ? "flex items-center justify-between gap-3" : "flex flex-col gap-1"}>
+    <div className="flex flex-col gap-2 min-w-0">
+      <div className={inline ? "flex items-center justify-between gap-3" : "flex flex-col gap-1.5"}>
         <span className="flex items-center gap-1">
-          <label htmlFor={id} className="text-xs" style={{ color: "var(--color-muted)" }}>
+          <label htmlFor={id} className={LABEL_CLASS}>
             {label}
           </label>
           {info}
@@ -85,7 +78,6 @@ export default function NumberField(props: Props) {
           value={clamp(value, slider.min, slider.max)}
           onChange={(e) => onChange(Number(e.target.value))}
           className="w-full h-5"
-          style={{ accentColor: "var(--color-yellow)" }}
         />
       )}
     </div>

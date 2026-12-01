@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import Input from "../ui/Input";
+import { useId, useState } from "react";
 import Button from "../ui/Button";
+import Field from "../ui/Field";
+import FormError from "../ui/FormError";
+import Input from "../ui/Input";
+import SegmentedControl from "../ui/SegmentedControl";
+import Textarea from "../ui/Textarea";
+import { ACCOUNT_TYPE_OPTIONS } from "./accountTypes";
 import HoldingsEditor, { Holding } from "./HoldingsEditor";
 import { AccountType } from "../../lib/db/models/account";
 import { parseNumeric, formatNumeric } from "../../lib/utils/money";
@@ -27,12 +32,6 @@ interface AccountFormProps {
   showDateField?: boolean;
 }
 
-const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
-  { value: "cash", label: "Cash" },
-  { value: "investment", label: "Investment" },
-  { value: "liability", label: "Liability" },
-];
-
 export default function AccountForm({
   initial,
   onSubmit,
@@ -41,6 +40,7 @@ export default function AccountForm({
   showDateField = false,
 }: AccountFormProps) {
   const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in browser's local timezone
+  const id = useId();
   const [name, setName] = useState(initial?.name ?? "");
   const [type, setType] = useState<AccountType>(initial?.type ?? "cash");
   const [institutionUrl, setInstitutionUrl] = useState(initial?.institutionUrl ?? "");
@@ -68,87 +68,47 @@ export default function AccountForm({
   const isCashLike = type === "cash" || type === "liability";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-          Account Name
-        </label>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <Field label="Account Name" htmlFor={`${id}-name`}>
         <Input
+          id={`${id}-name`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Chase Checking"
           required
         />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-          Type
-        </label>
-        <div className="flex gap-2 flex-wrap">
-          {ACCOUNT_TYPES.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setType(value)}
-              className="px-3 py-1 rounded-full text-xs font-medium transition-colors"
-              style={{
-                backgroundColor: type === value ? "var(--color-yellow)" : "var(--color-border)",
-                color: type === value ? "black" : "var(--color-text)",
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Field label="Type">
+        <SegmentedControl ariaLabel="Type" value={type} options={ACCOUNT_TYPE_OPTIONS} onChange={setType} />
+      </Field>
 
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-          Institution Link (optional)
-        </label>
+      <Field label="Institution Link (optional)" htmlFor={`${id}-url`}>
         <Input
+          id={`${id}-url`}
           type="url"
           value={institutionUrl}
           onChange={(e) => setInstitutionUrl(e.target.value)}
           placeholder="https://your-bank.com"
         />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-          Account Notes (optional)
-        </label>
-        <textarea
+      <Field label="Account Notes (optional)" htmlFor={`${id}-notes`}>
+        <Textarea
+          id={`${id}-notes`}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           maxLength={1000}
           placeholder="e.g. Emergency fund target: $15k"
           rows={3}
-          style={{
-            width: "100%",
-            padding: "8px 12px",
-            borderRadius: 8,
-            border: "1px solid var(--color-border)",
-            backgroundColor: "var(--color-bg)",
-            color: "var(--color-text)",
-            fontSize: "0.875rem",
-            resize: "vertical",
-          }}
         />
-        {notes.length > 0 && (
-          <p className="text-xs mt-1 text-right" style={{ color: "var(--color-muted)" }}>
-            {notes.length}/1000
-          </p>
-        )}
-      </div>
+        {notes.length > 0 && <p className="mt-1 text-right text-xs text-muted">{notes.length}/1000</p>}
+      </Field>
 
       {isCashLike ? (
-        <div>
-          <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-            {type === "liability" ? "Amount Owed" : "Balance"}
-          </label>
+        <Field label={type === "liability" ? "Amount Owed" : "Balance"} htmlFor={`${id}-balance`}>
           <Input
+            id={`${id}-balance`}
             type="text"
             inputMode="decimal"
             value={balanceStr}
@@ -157,74 +117,51 @@ export default function AccountForm({
             placeholder="0.00"
             required
           />
-        </div>
+        </Field>
       ) : (
-        <div>
-          <label className="block text-xs mb-2" style={{ color: "var(--color-muted)" }}>
-            Holdings
-          </label>
+        <Field label="Holdings">
           <HoldingsEditor holdings={holdings} onChange={setHoldings} />
-        </div>
+        </Field>
       )}
 
       {showDateField && (
-        <div>
-          <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-            Date
-          </label>
-          <Input
-            type="date"
-            value={recordedAt}
-            onChange={(e) => setRecordedAt(e.target.value)}
-            required
-          />
-        </div>
+        <>
+          <Field label="Date" htmlFor={`${id}-date`}>
+            <Input
+              id={`${id}-date`}
+              type="date"
+              value={recordedAt}
+              onChange={(e) => setRecordedAt(e.target.value)}
+              required
+            />
+          </Field>
+
+          <Field label="Chart Note (optional)" htmlFor={`${id}-chart-note`}>
+            <Textarea
+              id={`${id}-chart-note`}
+              value={chartNote}
+              onChange={(e) => setChartNote(e.target.value)}
+              maxLength={NOTE_MAX_LENGTH}
+              placeholder="e.g. Paid off the car loan"
+              rows={2}
+            />
+            <p className="mt-1.5 text-xs text-muted">Shows on the net worth chart on this date.</p>
+          </Field>
+        </>
       )}
 
-      {showDateField && (
-        <div>
-          <label className="block text-xs mb-1" style={{ color: "var(--color-muted)" }}>
-            Chart Note (optional)
-          </label>
-          <textarea
-            value={chartNote}
-            onChange={(e) => setChartNote(e.target.value)}
-            maxLength={NOTE_MAX_LENGTH}
-            placeholder="e.g. Paid off the car loan"
-            rows={2}
-            style={{
-              width: "100%",
-              padding: "8px 12px",
-              borderRadius: 8,
-              border: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "0.875rem",
-              resize: "vertical",
-            }}
-          />
-          <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
-            Shows on the net worth chart on this date.
-          </p>
-        </div>
-      )}
+      <FormError message={error} />
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
-
-      <Button type="submit" disabled={loading}>
-        {loading ? "Saving…" : submitLabel}
-      </Button>
-
-      {onDelete && (
-        <button
-          type="button"
-          onClick={onDelete}
-          className="w-full py-2 rounded-lg text-sm font-medium"
-          style={{ backgroundColor: "#dc2626", color: "#ffffff" }}
-        >
-          Delete Account
-        </button>
-      )}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="submit" disabled={loading}>
+          {loading ? "Saving…" : submitLabel}
+        </Button>
+        {onDelete && (
+          <Button variant="dangerOutline" onClick={onDelete}>
+            Delete Account
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

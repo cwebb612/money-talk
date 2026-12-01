@@ -38,8 +38,6 @@ interface CollapsibleHeaderProps {
   label: string;
   children: ReactNode;
   className?: string;
-  chevronClassName?: string;
-  chevronSize?: number;
 }
 
 // The chevron is also hidden with CSS so desktop never flashes it before hydration.
@@ -50,8 +48,6 @@ export function CollapsibleHeader({
   label,
   children,
   className = "",
-  chevronClassName = "text-xs px-2 py-1",
-  chevronSize,
 }: CollapsibleHeaderProps) {
   if (!collapsible) {
     return <div className={`w-full flex justify-between ${className}`}>{children}</div>;
@@ -65,8 +61,8 @@ export function CollapsibleHeader({
       aria-label={expanded ? `Collapse ${label}` : `Expand ${label}`}
     >
       {children}
-      <span className={`lg:hidden ${chevronClassName}`} style={{ color: "var(--color-muted)" }}>
-        {expanded ? <ChevronUp size={chevronSize} /> : <ChevronDown size={chevronSize} />}
+      <span className="desktop:hidden mt-0.5 text-muted">
+        {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
       </span>
     </button>
   );

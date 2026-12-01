@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Input from "../ui/Input";
 import Button from "../ui/Button";
+import IconButton from "../ui/IconButton";
 import { formatUSD, parseNumeric, formatNumeric } from "../../lib/utils/money";
 import { X } from "lucide-react";
 
@@ -64,15 +65,14 @@ export default function HoldingsEditor({ holdings, onChange }: HoldingsEditorPro
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       {holdings.map((holding, i) => (
-        <div key={i} className="flex gap-2 items-center">
+        <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 @md:grid-cols-[1fr_1fr_6rem_6rem_auto]">
           <Input
             placeholder="Ticker or CASH"
             value={holding.ticker}
             onChange={(e) => updateRow(i, "ticker", e.target.value.toUpperCase())}
             onBlur={(e) => fetchPrice(i, e.target.value.toUpperCase())}
-            className="w-24"
           />
           <Input
             type="text"
@@ -84,28 +84,22 @@ export default function HoldingsEditor({ holdings, onChange }: HoldingsEditorPro
               updateRow(i, "quantity", parseNumeric(e.target.value));
             }}
             onBlur={() => setDisplayQtys((prev) => prev.map((s, j) => j === i ? formatNumeric(parseNumeric(s)) : s))}
-            className="w-24"
           />
-          <span className="text-xs w-24" style={{ color: "var(--color-muted)" }}>
+          <span className="order-1 text-xs tabular-nums text-muted @md:order-none">
             {fetchStatus[i] === "loading" && "Fetching..."}
             {fetchStatus[i] === "error" && "Not found"}
             {fetchStatus[i] === "idle" && holding.pricePerUnit > 0 && formatUSD(holding.pricePerUnit)}
             {fetchStatus[i] === "idle" && holding.pricePerUnit === 0 && "—"}
           </span>
-          <span className="text-xs w-24 text-right" style={{ color: "var(--color-muted)" }}>
+          <span className="order-1 text-right text-xs tabular-nums @md:order-none">
             {holding.pricePerUnit > 0 ? formatUSD(holding.quantity * holding.pricePerUnit) : "—"}
           </span>
-          <button
-            type="button"
-            onClick={() => removeRow(i)}
-            className="text-xs px-2"
-            style={{ color: "var(--color-muted)" }}
-          >
-            <X size={16}/>
-          </button>
+          <IconButton label="Remove holding" onClick={() => removeRow(i)}>
+            <X size={16} />
+          </IconButton>
         </div>
       ))}
-      <Button type="button" variant="ghost" onClick={addRow} className="self-start text-xs">
+      <Button variant="secondary" size="sm" onClick={addRow} className="self-start">
         + Add holding
       </Button>
     </div>

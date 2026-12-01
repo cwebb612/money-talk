@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "../../../../lib/auth/session";
 import connect from "../../../../lib/db/mongodb";
 import Account from "../../../../lib/db/models/account";
-import Activity from "../../../../lib/db/models/activity";
+import HistoryEntry from "../../../../lib/db/models/historyEntry";
 import Note from "../../../../lib/db/models/note";
 import Goal from "../../../../lib/db/models/goal";
 import { calculateAccountValue } from "../../../../lib/utils/money";
@@ -58,13 +58,13 @@ export async function PUT(
     holdings: body.holdings ?? account.holdings,
   });
 
-  const mostRecentActivity = await Activity.findOne({ accountId: account._id })
+  const mostRecentEntry = await HistoryEntry.findOne({ accountId: account._id })
     .sort({ recordedAt: -1 })
     .lean();
 
   // body.recordedAt is a YYYY-MM-DD string from the client's local date picker
   const submittedDate = body.recordedAt as string;
-  const mostRecentDate = mostRecentActivity?.date ?? null;
+  const mostRecentDate = mostRecentEntry?.date ?? null;
   const isLatest = !mostRecentDate || submittedDate >= mostRecentDate;
 
   const submittedHoldings = body.holdings ?? account.holdings;
@@ -77,7 +77,7 @@ export async function PUT(
 
   await account.save();
 
-  await Activity.findOneAndUpdate(
+  await HistoryEntry.findOneAndUpdate(
     { accountId: account._id, date: submittedDate },
     {
       value: submittedValue,

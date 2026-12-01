@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import AccountDetail from "../../../../components/accounts/AccountDetail";
 import { AccountFormData } from "../../../../components/accounts/AccountForm";
 import HoldingsPieChart from "../../../../components/accounts/HoldingsPieChart";
-import AccountActivityCard from "../../../../components/accounts/AccountActivityCard";
+import AccountHistoryCard from "../../../../components/accounts/AccountHistoryCard";
 import AccountReconcileCard from "../../../../components/accounts/AccountReconcileCard";
 import AccountNotesCard from "../../../../components/notes/AccountNotesCard";
 import { PageContainer, DashboardGrid, GridModule } from "../../../../components/ui/DashboardGrid";
+import { BackLink } from "../../../../components/ui/PageHeader";
 import { createNote } from "../../../../components/notes/noteApi";
 import { NoteDTO } from "../../../../lib/utils/notes";
 
@@ -44,8 +44,8 @@ export default function AccountDetailPage() {
       .catch(() => {});
   }
 
-  function fetchActivity() {
-    fetch(`/api/accounts/${id}/activity`)
+  function fetchHistory() {
+    fetch(`/api/accounts/${id}/history`)
       .then((r) => r.json())
       .then((data: { date: string; value: number }[]) => {
         setChartData(data);
@@ -62,7 +62,7 @@ export default function AccountDetailPage() {
       })
       .catch(() => setLoading(false));
 
-    fetchActivity();
+    fetchHistory();
     fetchNotes();
   }, [id]);
 
@@ -80,7 +80,7 @@ export default function AccountDetailPage() {
 
     const updated = await res.json();
     setAccount(updated);
-    fetchActivity();
+    fetchHistory();
 
     if (chartNote && data.recordedAt) {
       await createNote({ body: chartNote, date: data.recordedAt, accountId: id });
@@ -88,30 +88,28 @@ export default function AccountDetailPage() {
     }
   }
 
-  function handleActivityChanged() {
+  function handleHistoryChanged() {
     fetch(`/api/accounts/${id}`)
       .then((r) => r.json())
       .then((data) => setAccount(data))
       .catch(() => {});
-    fetchActivity();
+    fetchHistory();
   }
 
   if (loading) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-8 text-center" style={{ color: "var(--color-muted)" }}>
-        Loading…
-      </div>
+      <PageContainer>
+        <p className="py-8 text-center text-sm text-muted">Loading…</p>
+      </PageContainer>
     );
   }
 
   if (!account) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-8 text-center">
-        <p style={{ color: "var(--color-muted)" }}>Account not found.</p>
-        <Link href="/" className="text-sm mt-2 inline-block" style={{ color: "var(--color-yellow)" }}>
-          ← Back to Dashboard
-        </Link>
-      </div>
+      <PageContainer>
+        <BackLink />
+        <p className="py-8 text-center text-sm text-muted">Account not found.</p>
+      </PageContainer>
     );
   }
 
@@ -127,7 +125,7 @@ export default function AccountDetailPage() {
     }
     const updated = await res.json();
     setAccount(updated);
-    fetchActivity();
+    fetchHistory();
   }
 
   async function handleDelete() {
@@ -138,11 +136,7 @@ export default function AccountDetailPage() {
 
   return (
     <PageContainer>
-      <div className="mb-6">
-        <Link href="/" className="text-sm" style={{ color: "var(--color-muted)" }}>
-          ← Dashboard
-        </Link>
-      </div>
+      <BackLink />
       <DashboardGrid>
         <GridModule span="main">
           <AccountDetail
@@ -164,10 +158,10 @@ export default function AccountDetailPage() {
           {account.type === "investment" && (
             <HoldingsPieChart holdings={account.holdings} />
           )}
-          <AccountActivityCard
+          <AccountHistoryCard
             accountId={id}
             accountType={account.type}
-            onChanged={handleActivityChanged}
+            onChanged={handleHistoryChanged}
           />
         </GridModule>
       </DashboardGrid>

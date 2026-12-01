@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import AnalyticsCard from "./AnalyticsCard";
+import CollapsibleCard from "../ui/CollapsibleCard";
 import PresetPicker from "./PresetPicker";
 import MonthlyChangeChart from "./MonthlyChangeChart";
 import StatGrid from "./StatGrid";
-import { changeColor, formatMonth, formatSignedUSD } from "./chartFormat";
+import { formatMonth, formatSignedUSD } from "../charts/chartFormat";
+import { changeColor } from "../charts/chartTheme";
 import { formatUSD } from "../../lib/utils/money";
 import { WindowPreset, getWindowStart, today } from "../../lib/utils/monthWindow";
 import { buildMonthlyChanges, summarizeMonthlyChanges } from "../../lib/utils/monthlyChange";
@@ -27,7 +28,7 @@ export default function MonthlyChangeCard({ chartData }: Props) {
   const summary = summarizeMonthlyChanges(changes);
 
   return (
-    <AnalyticsCard title="Monthly Change">
+    <CollapsibleCard title="Monthly Change">
       <div className="mb-4">
         <PresetPicker value={preset} onChange={setPreset} />
       </div>
@@ -57,6 +58,6 @@ export default function MonthlyChangeCard({ chartData }: Props) {
           ]}
         />
       )}
-    </AnalyticsCard>
+    </CollapsibleCard>
   );
 }

@@ -3,12 +3,12 @@ const MARKERS = [25, 50, 75];
 interface Props {
   percent: number;
   label: string;
+  color: string;
   markers?: boolean;
   height?: number;
-  accent?: string;
 }
 
-export default function GoalProgressBar({ percent, label, markers = false, height = 10, accent }: Props) {
+export default function GoalProgressBar({ percent, label, color, markers = false, height = 8 }: Props) {
   return (
     <div
       role="progressbar"
@@ -16,24 +16,16 @@ export default function GoalProgressBar({ percent, label, markers = false, heigh
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}
-      className="relative w-full rounded-full overflow-hidden"
-      style={{ height, backgroundColor: "var(--color-border)" }}
+      className="relative w-full overflow-hidden rounded-full bg-border"
+      style={{ height }}
     >
       <div
         className="h-full rounded-full transition-[width] duration-300"
-        style={{
-          width: `${percent}%`,
-          background: accent ? `linear-gradient(90deg, var(--color-yellow), ${accent})` : "var(--color-yellow)",
-        }}
+        style={{ width: `${percent}%`, backgroundColor: color }}
       />
       {markers &&
         MARKERS.map((mark) => (
-          <span
-            key={mark}
-            aria-hidden
-            className="absolute top-0 bottom-0"
-            style={{ left: `${mark}%`, width: 2, backgroundColor: "var(--color-card)", opacity: 0.8 }}
-          />
+          <span key={mark} aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${mark}%` }} />
         ))}
     </div>
   );

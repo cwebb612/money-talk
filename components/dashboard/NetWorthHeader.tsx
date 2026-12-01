@@ -1,3 +1,5 @@
+import { formatTooltipDate } from "../charts/chartFormat";
+import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import { formatUSD } from "../../lib/utils/money";
 
 interface NetWorthHeaderProps {
@@ -6,21 +8,11 @@ interface NetWorthHeaderProps {
 }
 
 export default function NetWorthHeader({ value, updatedAt }: NetWorthHeaderProps) {
-  const [y, m, d] = updatedAt.split("-").map(Number);
-  const formatted = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-
   return (
-    <div className="mb-2">
-      <p className="text-4xl font-bold" style={{ color: "var(--color-yellow)" }}>
-        {formatUSD(value)}
-      </p>
-      <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
-        Last updated {formatted}
-      </p>
+    <div>
+      <p className="text-sm font-medium text-muted">Net worth</p>
+      <p className="mt-1 text-3xl tablet:text-4xl font-semibold tracking-tight tabular-nums text-accent">{formatUSD(value)}</p>
+      <p className="mt-1.5 text-xs text-muted">Last updated {formatTooltipDate(dateToTimestamp(updatedAt))}</p>
     </div>
   );
 }

@@ -138,21 +138,21 @@ describe("goalProgress", () => {
 
 describe("buildMetricSeries", () => {
   const types = new Map(accounts.map((a) => [a._id, a.type]));
-  const activities = [
+  const historyEntries = [
     { date: "2026-01-01", accountId: "cash1", value: 1000 },
     { date: "2026-01-01", accountId: "card", value: 500 },
     { date: "2026-02-01", accountId: "cash1", value: 2000 },
   ];
 
   it("carries each account's last value forward", () => {
-    expect(buildMetricSeries({ metric: "netWorth", accountIds: [] }, activities, types)).toEqual([
+    expect(buildMetricSeries({ metric: "netWorth", accountIds: [] }, historyEntries, types)).toEqual([
       { date: "2026-01-01", value: 500 },
       { date: "2026-02-01", value: 1500 },
     ]);
   });
 
   it("skips days before a selected account has a value", () => {
-    const later = [{ date: "2025-12-01", accountId: "inv1", value: 5 }, ...activities];
+    const later = [{ date: "2025-12-01", accountId: "inv1", value: 5 }, ...historyEntries];
     expect(buildMetricSeries({ metric: "accounts", accountIds: ["card"] }, later, types)).toEqual([
       { date: "2026-01-01", value: 500 },
       { date: "2026-02-01", value: 500 },

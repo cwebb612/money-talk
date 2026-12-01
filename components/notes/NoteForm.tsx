@@ -5,7 +5,10 @@ import { Trash2 } from "lucide-react";
 import Button from "../ui/Button";
 import Popconfirm from "../ui/Popconfirm";
 import Select from "../ui/Select";
-import PillToggle from "../ui/PillToggle";
+import SegmentedControl from "../ui/SegmentedControl";
+import Textarea from "../ui/Textarea";
+import Field from "../ui/Field";
+import FormError from "../ui/FormError";
 import { AccountOption } from "../accounts/useAccountOptions";
 import { NOTE_MAX_LENGTH } from "../../lib/utils/notes";
 import { todayString } from "../../lib/utils/filters";
@@ -15,8 +18,7 @@ const DATE_MODES = [
   { value: "undated", label: "No date" },
 ];
 
-const fieldHeaderClass = "flex items-center gap-3 h-6 mb-1.5";
-const fieldHintClass = "text-xs mt-1.5";
+const fieldHintClass = "mt-1.5 text-xs text-muted";
 
 export interface NoteFormValues {
   body: string;
@@ -89,7 +91,7 @@ export default function NoteForm({
       }}
       className="flex flex-col gap-4"
     >
-      <textarea
+      <Textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -98,69 +100,45 @@ export default function NoteForm({
         aria-label="Note"
         autoFocus={autoFocus}
         rows={3}
-        className="outline-none border border-[var(--color-border)] focus:border-[var(--color-blue)] transition-colors"
-        style={{
-          width: "100%",
-          padding: "8px 12px",
-          borderRadius: 8,
-          backgroundColor: "var(--color-bg)",
-          color: "var(--color-text)",
-          fontSize: "0.875rem",
-          resize: "vertical",
-        }}
       />
 
       <div className={`grid grid-cols-1 gap-4 ${accounts ? "desktop:grid-cols-2" : ""}`}>
-        <div>
-          <div className={fieldHeaderClass}>
-            <label htmlFor={dateInputId} className="text-xs" style={{ color: "var(--color-muted)" }}>
-              Date
-            </label>
-            <PillToggle
-              ariaLabel="Date"
-              value={undated ? "undated" : "dated"}
-              options={DATE_MODES}
-              onChange={(mode) => setUndated(mode === "undated")}
-            />
-          </div>
-          <div
-            className="relative rounded-lg transition-[border-color,background-color] duration-150"
-            style={{
-              border: `1px ${undated ? "dashed" : "solid"} ${undated ? "var(--color-border)" : "var(--color-muted)"}`,
-              backgroundColor: undated ? "transparent" : "var(--color-card)",
-            }}
-          >
-            <input
-              id={dateInputId}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={undated}
-              aria-hidden={undated}
-              tabIndex={undated ? -1 : undefined}
-              className="block w-full px-4 py-2 rounded-lg bg-transparent outline-none text-sm transition-opacity duration-150"
-              style={{ color: "var(--color-text)", opacity: undated ? 0 : 1 }}
-            />
-            <div
-              aria-hidden={!undated}
-              className="absolute inset-0 flex items-center px-4 text-sm transition-opacity duration-150"
-              style={{ opacity: undated ? 1 : 0, pointerEvents: "none", color: "var(--color-muted)" }}
-            >
-              No date
+        <Field label="Date" htmlFor={dateInputId}>
+          <div className="flex gap-2">
+            <div className={`field-control relative h-9 min-w-0 flex-1 ${undated ? "border-dashed" : ""}`}>
+              <input
+                id={dateInputId}
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                disabled={undated}
+                aria-hidden={undated}
+                tabIndex={undated ? -1 : undefined}
+                className={`flex size-full items-center px-3 outline-none transition-opacity duration-150 ${undated ? "opacity-0" : ""}`}
+              />
+              <div
+                aria-hidden={!undated}
+                className={`pointer-events-none absolute inset-0 flex items-center px-3 text-muted transition-opacity duration-150 ${
+                  undated ? "" : "opacity-0"
+                }`}
+              >
+                No date
+              </div>
+            </div>
+            <div className="flex shrink-0">
+              <SegmentedControl
+                ariaLabel="Date"
+                value={undated ? "undated" : "dated"}
+                options={DATE_MODES}
+                onChange={(mode) => setUndated(mode === "undated")}
+              />
             </div>
           </div>
-          <p className={fieldHintClass} style={{ color: "var(--color-muted)" }}>
-            {undated ? "Not shown on the chart." : "Shows on the net worth chart."}
-          </p>
-        </div>
+          <p className={fieldHintClass}>{undated ? "Not shown on the chart." : "Shows on the net worth chart."}</p>
+        </Field>
 
         {accounts && (
-          <div>
-            <div className={fieldHeaderClass}>
-              <label htmlFor={accountSelectId} className="text-xs" style={{ color: "var(--color-muted)" }}>
-                Account
-              </label>
-            </div>
+          <Field label="Account" htmlFor={accountSelectId}>
             <Select
               id={accountSelectId}
               value={accountId}
@@ -170,40 +148,36 @@ export default function NoteForm({
                 ...accounts.map((account) => ({ value: account._id, label: account.name })),
               ]}
             />
-            <p className={fieldHintClass} style={{ color: "var(--color-muted)" }}>
+            <p className={fieldHintClass}>
               {accountId ? "Also shows on the account page." : "Not linked to an account."}
             </p>
-          </div>
+          </Field>
         )}
       </div>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      <FormError message={error} />
 
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={!canSave} className="py-1.5">
+        <Button type="submit" disabled={!canSave}>
           {saving ? "Saving…" : submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel} className="py-1.5">
+          <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
         )}
         {body.length > NOTE_MAX_LENGTH * 0.9 && (
-          <span className="text-xs" style={{ color: "var(--color-muted)" }}>
+          <span className="text-xs text-muted">
             {body.length}/{NOTE_MAX_LENGTH}
           </span>
         )}
         {onDelete && (
           <div className="ml-auto">
             <Popconfirm title="Delete this note?" onConfirm={onDelete}>
-              <button
-                type="button"
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors hover:bg-red-500/10"
-                style={{ border: "1px solid #ef4444", color: "#ef4444" }}
-              >
+              <Button variant="dangerOutline">
                 <Trash2 size={14} />
                 Delete
-              </button>
+              </Button>
             </Popconfirm>
           </div>
         )}

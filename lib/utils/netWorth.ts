@@ -1,28 +1,28 @@
-export type ActivityRecord = { date: string; accountId: { toString(): string }; value: number };
+export type HistoryRecord = { date: string; accountId: { toString(): string }; value: number };
 
 /**
- * Walks activity records day by day, carrying each account's latest value forward.
+ * Walks history records day by day, carrying each account's latest value forward.
  *
  * Algorithm:
- *   1. Group activities by date, keeping the last recorded value per account per day.
+ *   1. Group entries by date, keeping the last recorded value per account per day.
  *   2. Walk days ascending, carrying each account's latest known value forward so
  *      accounts without a new entry on a given day retain their previous value.
  *   3. Each day: pass the latest values to `toPoint`; a `null` result skips the day.
  *
- * Callers are responsible for fetching activities with whatever filters they need
+ * Callers are responsible for fetching entries with whatever filters they need
  * (auth, date range, etc.) before calling this.
  *
- * @param activities Activity records, sorted ascending by recordedAt / date.
+ * @param historyEntries History entries, sorted ascending by recordedAt / date.
  * @param toPoint    Builds the series point for one day from each account's latest value.
  */
 export function mapDailyLatest<T>(
-  activities: ActivityRecord[],
+  historyEntries: HistoryRecord[],
   toPoint: (date: string, latestValues: Map<string, number>) => T | null
 ): T[] {
   const dayMap = new Map<string, Map<string, number>>();
-  for (const activity of activities) {
-    if (!dayMap.has(activity.date)) dayMap.set(activity.date, new Map());
-    dayMap.get(activity.date)!.set(activity.accountId.toString(), activity.value);
+  for (const entry of historyEntries) {
+    if (!dayMap.has(entry.date)) dayMap.set(entry.date, new Map());
+    dayMap.get(entry.date)!.set(entry.accountId.toString(), entry.value);
   }
 
   const latestValues = new Map<string, number>();
@@ -36,10 +36,10 @@ export function mapDailyLatest<T>(
 }
 
 export function buildNetWorthSeries(
-  activities: ActivityRecord[],
+  historyEntries: HistoryRecord[],
   accountTypes: Map<string, string>
 ): { date: string; value: number }[] {
-  return mapDailyLatest(activities, (date, latestValues) => {
+  return mapDailyLatest(historyEntries, (date, latestValues) => {
     const { assets, liabilities } = splitByType(latestValues, accountTypes);
     return { date, value: assets - liabilities };
   });
@@ -53,10 +53,10 @@ export interface AssetLiabilityPoint {
 
 // Same carry-forward walk as buildNetWorthSeries, keeping assets and liabilities apart.
 export function buildAssetLiabilitySeries(
-  activities: ActivityRecord[],
+  historyEntries: HistoryRecord[],
   accountTypes: Map<string, string>
 ): AssetLiabilityPoint[] {
-  return mapDailyLatest(activities, (date, latestValues) => ({ date, ...splitByType(latestValues, accountTypes) }));
+  return mapDailyLatest(historyEntries, (date, latestValues) => ({ date, ...splitByType(latestValues, accountTypes) }));
 }
 
 function splitByType(latestValues: Map<string, number>, accountTypes: Map<string, string>) {

@@ -26,7 +26,8 @@ const compactUSD = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   notation: "compact",
-  maximumFractionDigits: 1,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 export function formatWholeUSD(value: number): string {

@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import AnalyticsCard from "../AnalyticsCard";
+import CollapsibleCard from "../../ui/CollapsibleCard";
 import StatGrid from "../StatGrid";
 import GrowthInputs from "./GrowthInputs";
 import GrowthChart from "./GrowthChart";
-import { changeColor, formatMonthYear } from "../chartFormat";
+import { formatMonthYear } from "../../charts/chartFormat";
+import { changeColor } from "../../charts/chartTheme";
 import { formatWholeUSD } from "../../../lib/utils/money";
 import { AccountTotals } from "../../../lib/utils/netWorth";
 import { DatedValue, addMonths, today } from "../../../lib/utils/monthWindow";
@@ -40,7 +41,7 @@ export default function GrowthCalculatorCard({ chartData, totals }: Props) {
   const endLabel = formatMonthYear(addMonths(todayTs, settings.years * 12));
 
   return (
-    <AnalyticsCard title="Growth Calculator">
+    <CollapsibleCard title="Growth Calculator">
       <GrowthInputs
         settings={settings}
         start={start}
@@ -49,18 +50,17 @@ export default function GrowthCalculatorCard({ chartData, totals }: Props) {
         onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
       />
 
-      <div className="mt-4">
+      <div className="mt-6">
         <GrowthChart data={chartPoints} />
       </div>
 
       <StatGrid
-        minColumnWidth={120}
         stats={[
-          { label: `Value in ${endLabel}`, value: formatWholeUSD(last.balance), color: "var(--color-yellow)" },
+          { label: `Value in ${endLabel}`, value: formatWholeUSD(last.balance), color: "var(--color-accent)" },
           { label: "Contributed", value: formatWholeUSD(last.contributed), color: "var(--color-text)" },
           { label: "Growth earned", value: formatWholeUSD(growth), color: changeColor(growth) },
         ]}
       />
-    </AnalyticsCard>
+    </CollapsibleCard>
   );
 }

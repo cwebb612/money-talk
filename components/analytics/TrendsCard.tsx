@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import AnalyticsCard from "./AnalyticsCard";
+import CollapsibleCard from "../ui/CollapsibleCard";
+import SegmentedControl from "../ui/SegmentedControl";
 import TrendsChart, { SinglePoint, MultiPoint, AccountMeta } from "./TrendsChart";
 import PresetPicker from "./PresetPicker";
 import StatGrid from "./StatGrid";
-import { changeColor, formatSignedUSD } from "./chartFormat";
+import { formatSignedUSD } from "../charts/chartFormat";
+import { changeColor, seriesColor } from "../charts/chartTheme";
 import { formatUSD } from "../../lib/utils/money";
 import {
   WindowPreset,
@@ -16,10 +18,10 @@ import {
   today,
 } from "../../lib/utils/monthWindow";
 
-const ACCOUNT_COLORS = [
-  "#3b82f6", "#10b981", "#8b5cf6", "#ef4444",
-  "#06b6d4", "#f97316", "#a78bfa", "#f59e0b",
-];
+const MODE_OPTIONS = [
+  { value: "all", label: "All Accounts" },
+  { value: "per-account", label: "Per Account" },
+] as const;
 
 interface AccountData {
   id: string;
@@ -143,30 +145,15 @@ export default function TrendsCard({ chartData, accountData }: Props) {
     .map((acc, i) => ({
       id: acc.id,
       name: acc.name,
-      color: ACCOUNT_COLORS[i % ACCOUNT_COLORS.length],
+      color: seriesColor(i),
     }));
 
   return (
-    <AnalyticsCard title="Trends">
+    <CollapsibleCard title="Trends">
       {/* Controls */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <PresetPicker value={preset} onChange={setPreset} />
-        <div className="flex gap-1">
-          {(["all", "per-account"] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className="text-xs px-2 py-1 rounded"
-              style={{
-                backgroundColor: mode === m ? "var(--color-border)" : "transparent",
-                color: mode === m ? "var(--color-text)" : "var(--color-muted)",
-                fontWeight: mode === m ? 600 : 400,
-              }}
-            >
-              {m === "all" ? "All Accounts" : "Per Account"}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl ariaLabel="Accounts shown" value={mode} options={MODE_OPTIONS} onChange={setMode} />
       </div>
 
       {/* Chart */}
@@ -199,6 +186,6 @@ export default function TrendsCard({ chartData, accountData }: Props) {
           ]}
         />
       )}
-    </AnalyticsCard>
+    </CollapsibleCard>
   );
 }

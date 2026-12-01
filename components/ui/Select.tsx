@@ -72,7 +72,7 @@ export default function Select({ id, value, options, onChange }: SelectProps) {
   }
 
   return (
-    <div ref={rootRef} style={{ position: "relative" }}>
+    <div ref={rootRef} className="relative">
       <button
         id={id}
         type="button"
@@ -81,19 +81,12 @@ export default function Select({ id, value, options, onChange }: SelectProps) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        className="flex items-center justify-between gap-2 w-full px-4 py-2 rounded-lg text-sm text-left outline-none focus-visible:ring-2"
-        style={{
-          backgroundColor: "var(--color-card)",
-          color: value ? "var(--color-text)" : "var(--color-muted)",
-          border: `1px solid ${open ? "var(--color-blue)" : "var(--color-muted)"}`,
-          ["--tw-ring-color" as string]: "var(--color-blue)",
-        }}
+        className={`field-control flex items-center justify-between gap-2 h-9 px-3 text-left ${value ? "" : "text-muted"}`}
       >
         <span className="truncate">{selected?.label}</span>
         <ChevronDown
           size={16}
-          className="shrink-0 transition-transform"
-          style={{ color: "var(--color-muted)", transform: open ? "rotate(180deg)" : undefined }}
+          className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -102,19 +95,7 @@ export default function Select({ id, value, options, onChange }: SelectProps) {
           ref={listRef}
           id={listId}
           role="listbox"
-          className="py-1 overflow-y-auto"
-          style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            left: 0,
-            right: 0,
-            maxHeight: 240,
-            backgroundColor: "var(--color-card)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 10,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
-            zIndex: 50,
-          }}
+          className="overlay-surface absolute inset-x-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
@@ -126,15 +107,12 @@ export default function Select({ id, value, options, onChange }: SelectProps) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(index)}
                 onMouseEnter={() => setActiveIndex(index)}
-                className="flex items-center justify-between gap-2 px-4 py-2 text-sm cursor-pointer"
-                style={{
-                  backgroundColor: index === activeIndex ? "var(--color-border)" : "transparent",
-                  color: isSelected ? "var(--color-yellow)" : "var(--color-text)",
-                  fontWeight: isSelected ? 600 : 400,
-                }}
+                className={`flex items-center justify-between gap-2 rounded px-2 py-1.5 text-sm cursor-pointer ${
+                  index === activeIndex ? "bg-subtle" : ""
+                } ${isSelected ? "font-medium" : ""}`}
               >
                 <span className="truncate">{option.label}</span>
-                {isSelected && <Check size={14} className="shrink-0" />}
+                {isSelected && <Check size={14} className="shrink-0 text-accent" />}
               </li>
             );
           })}

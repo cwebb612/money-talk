@@ -1,17 +1,14 @@
 "use client";
 
+import Badge from "../ui/Badge";
 import Card from "../ui/Card";
 import ExternalLink from "../ui/ExternalLink";
 import NetWorthChart from "../dashboard/NetWorthChart";
+import LastUpdated from "./LastUpdated";
+import { ACCOUNT_TYPE_LABELS } from "./accountTypes";
 import { AccountType } from "../../lib/db/models/account";
 import { formatUSD } from "../../lib/utils/money";
 import { NoteDTO } from "../../lib/utils/notes";
-
-const STALE_AFTER_DAYS = 30;
-
-function isStale(date: Date): boolean {
-  return (Date.now() - date.getTime()) / (1000 * 60 * 60 * 24) > STALE_AFTER_DAYS;
-}
 
 interface AccountDoc {
   _id: string;
@@ -36,53 +33,29 @@ interface AccountDetailProps {
 export default function AccountDetail({ account, lastUpdated, chartData, notes, onNotesChanged }: AccountDetailProps) {
   return (
     <Card>
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <h2 className="text-2xl font-bold mb-2" style={{ color: "var(--color-text)" }}>
-            {account.name}
-          </h2>
-          <span
-            className="text-sm px-3 py-0.5 rounded-full"
-            style={{ backgroundColor: "var(--color-border)", color: "var(--color-text)" }}
-          >
-            {account.type}
-          </span>
-          {account.notes && (
-            <p className="text-sm mt-3" style={{ color: "var(--color-muted)" }}>
-              {account.notes}
-            </p>
-          )}
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
+        <div className="min-w-0">
+          <h1 className="mb-1.5 text-xl font-semibold tracking-tight">{account.name}</h1>
+          <Badge>{ACCOUNT_TYPE_LABELS[account.type]}</Badge>
+          {account.notes && <p className="mt-3 text-sm text-muted">{account.notes}</p>}
         </div>
-        <div className="text-right flex flex-col items-end gap-1">
-          <p className="text-2xl font-bold" style={{ color: "var(--color-yellow)" }}>
-            {formatUSD(account.currentValue)}
-          </p>
-          {lastUpdated && (() => {
-            const [y, m, d] = lastUpdated.split("-").map(Number);
-            const date = new Date(y, m - 1, d);
-            const stale = isStale(date);
-            return (
-              <p className="text-xs" style={{ color: stale ? "#ef4444" : "var(--color-muted)" }}>
-                {date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-              </p>
-            );
-          })()}
+        <div className="flex flex-col items-end gap-1 ml-auto">
+          <p className="text-2xl font-semibold tracking-tight tabular-nums text-accent">{formatUSD(account.currentValue)}</p>
+          <LastUpdated date={lastUpdated} />
           {account.institutionUrl && (
-            <ExternalLink href={account.institutionUrl} className="text-sm mt-1">
+            <ExternalLink href={account.institutionUrl} className="mt-1 text-sm">
               Go To Account
             </ExternalLink>
           )}
         </div>
       </div>
-      <div style={{ borderTop: "1px solid var(--color-border)", marginLeft: "-1rem", marginRight: "-1rem", paddingTop: "1rem", paddingLeft: "0.5rem", paddingRight: "0.5rem" }}>
-        <NetWorthChart
-          data={chartData}
-          label="Value"
-          notes={notes}
-          onNotesChanged={onNotesChanged}
-          noteAccountId={account._id}
-        />
-      </div>
+      <NetWorthChart
+        data={chartData}
+        label="Value"
+        notes={notes}
+        onNotesChanged={onNotesChanged}
+        noteAccountId={account._id}
+      />
     </Card>
   );
 }

@@ -3,18 +3,18 @@
 import { useState } from "react";
 import NetWorthHeader from "./NetWorthHeader";
 import NetWorthChart from "./NetWorthChart";
-import { formatUSD } from "../../lib/utils/money";
+import Card from "../ui/Card";
+import SegmentedControl from "../ui/SegmentedControl";
+import { changeColor } from "../charts/chartTheme";
+import { formatSignedUSD } from "../charts/chartFormat";
+import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import { CollapsibleHeader, useCollapsible } from "../ui/Collapsible";
 import { NoteDTO } from "../../lib/utils/notes";
 
 type Preset = "1M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
 
 const PRESETS: Preset[] = ["1M", "6M", "YTD", "1Y", "5Y", "All"];
-
-function dateToTimestamp(dateStr: string): number {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(year, month - 1, day).getTime();
-}
+const PRESET_OPTIONS = PRESETS.map((value) => ({ value, label: value }));
 
 function getStartTimestamp(preset: Preset): number | null {
   const now = new Date();
@@ -55,49 +55,32 @@ export default function NetWorthCard({ value, updatedAt, chartData, notes, onNot
 
   const change = endValue - startValue;
   const changePct = startValue !== 0 ? (change / startValue) * 100 : 0;
-  const changeColor = change > 0 ? "#10b981" : change < 0 ? "#ef4444" : "var(--color-muted)";
 
   return (
-    <div className="rounded-xl p-6" style={{ backgroundColor: "var(--color-card)" }}>
+    <Card>
       <CollapsibleHeader
         expanded={expanded}
         collapsible={collapsible}
         onToggle={toggle}
         label="chart"
         className="items-start"
-        chevronClassName="text-xs mt-1 px-2 py-1"
       >
         <NetWorthHeader value={value} updatedAt={updatedAt} />
       </CollapsibleHeader>
 
       {expanded && (
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex gap-1">
-              {PRESETS.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPreset(p)}
-                  className="text-xs px-2 py-1 rounded"
-                  style={{
-                    backgroundColor: preset === p ? "var(--color-yellow)" : "transparent",
-                    color: preset === p ? "black" : "var(--color-muted)",
-                    fontWeight: preset === p ? 600 : 400,
-                  }}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+        <div className="mt-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <SegmentedControl ariaLabel="Date range" value={preset} options={PRESET_OPTIONS} onChange={setPreset} />
             {chartData.length > 1 && (
-              <span className="text-xs tabular-nums" style={{ color: changeColor }}>
-                {change >= 0 ? "+" : ""}{formatUSD(change)} ({changePct >= 0 ? "+" : ""}{changePct.toFixed(1)}%)
+              <span className="text-sm font-medium tabular-nums" style={{ color: changeColor(change) }}>
+                {formatSignedUSD(change)} ({changePct >= 0 ? "+" : ""}{changePct.toFixed(1)}%)
               </span>
             )}
           </div>
           <NetWorthChart data={filteredData} notes={notes} onNotesChanged={onNotesChanged} />
         </div>
       )}
-    </div>
+    </Card>
   );
 }

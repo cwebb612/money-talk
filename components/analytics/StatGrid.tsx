@@ -5,25 +5,23 @@ export interface Stat {
   color: string;
 }
 
-interface Props {
-  stats: Stat[];
-  minColumnWidth?: number;
-}
+const MIN_COLUMN_WIDTH = 120;
 
-export default function StatGrid({ stats, minColumnWidth }: Props) {
-  const columns = minColumnWidth
-    ? `repeat(auto-fit, minmax(${minColumnWidth}px, 1fr))`
-    : `repeat(${stats.length}, 1fr)`;
-
+export default function StatGrid({ stats }: { stats: Stat[] }) {
   return (
-    <div className="mt-4" style={{ display: "grid", gridTemplateColumns: columns, gap: 12 }}>
+    <dl
+      className="mt-5 grid gap-x-6 gap-y-4 border-t border-border pt-5"
+      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${MIN_COLUMN_WIDTH}px, 1fr))` }}
+    >
       {stats.map(({ label, value, sub, color }) => (
-        <div key={label} className="rounded-lg p-4" style={{ backgroundColor: "var(--color-border)" }}>
-          <div className="text-xs mb-2" style={{ color: "var(--color-muted)" }}>{label}</div>
-          <div className="text-xl font-semibold tabular-nums" style={{ color }}>{value}</div>
-          {sub && <div className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>{sub}</div>}
+        <div key={label}>
+          <dt className="text-xs font-medium text-muted">{label}</dt>
+          <dd className="mt-1 text-lg font-semibold tabular-nums" style={{ color }}>
+            {value}
+          </dd>
+          {sub && <dd className="text-xs text-muted">{sub}</dd>}
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

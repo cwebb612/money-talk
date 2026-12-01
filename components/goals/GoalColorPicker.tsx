@@ -12,21 +12,15 @@ export default function GoalColorPicker({ value, onChange }: Props) {
   return (
     <div role="group" aria-label="Color" className="flex flex-wrap gap-1.5">
       {GOAL_COLOR_OPTIONS.map((option) => {
-        const selected = option.value === value;
         return (
           <button
             key={option.value}
             type="button"
             onClick={() => onChange(option.value)}
-            aria-pressed={selected}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
-            style={{
-              border: `1px solid ${selected ? option.swatch : "var(--color-border)"}`,
-              backgroundColor: selected ? "var(--color-border)" : "transparent",
-              color: "var(--color-text)",
-            }}
+            aria-pressed={option.value === value}
+            className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium transition-colors hover:bg-subtle aria-pressed:border-control aria-pressed:bg-subtle"
           >
-            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: option.swatch }} />
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: option.swatch }} />
             {option.label}
           </button>
         );

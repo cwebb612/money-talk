@@ -7,11 +7,11 @@ export interface GoalBadge {
 }
 
 export const GOAL_COLOR_OPTIONS: { value: GoalColor; label: string; swatch: string }[] = [
-  { value: "default", label: "Default", swatch: "var(--color-yellow)" },
-  { value: "red", label: "Red", swatch: "var(--color-red)" },
-  { value: "blue", label: "Blue", swatch: "var(--color-blue)" },
-  { value: "green", label: "Green", swatch: "var(--color-green)" },
-  { value: "pink", label: "Pink", swatch: "var(--color-pink)" },
+  { value: "default", label: "Default", swatch: "var(--color-accent)" },
+  { value: "red", label: "Red", swatch: "var(--color-goal-red)" },
+  { value: "blue", label: "Blue", swatch: "var(--color-goal-blue)" },
+  { value: "green", label: "Green", swatch: "var(--color-goal-green)" },
+  { value: "pink", label: "Pink", swatch: "var(--color-goal-pink)" },
 ];
 
 const BADGES: Record<string, GoalBadge> = {
@@ -19,19 +19,15 @@ const BADGES: Record<string, GoalBadge> = {
   billionaire: { label: "Billionaire", Icon: Crown },
 };
 
-export function goalAccent(color: GoalColor): string | null {
-  if (color === "default") return null;
-  return GOAL_COLOR_OPTIONS.find((option) => option.value === color)?.swatch ?? null;
+export function goalColor(color: GoalColor): string {
+  return (GOAL_COLOR_OPTIONS.find((option) => option.value === color) ?? GOAL_COLOR_OPTIONS[0]).swatch;
 }
 
 export function goalBadge(template: string | null): GoalBadge | null {
   return template ? BADGES[template] ?? null : null;
 }
 
-export function themedCardStyle(accent: string | null) {
-  if (!accent) return undefined;
-  return {
-    border: `1px solid ${accent}`,
-    boxShadow: `0 8px 32px -16px ${accent}`,
-  };
+export function themedCardStyle(color: GoalColor) {
+  if (color === "default") return undefined;
+  return { borderColor: `color-mix(in srgb, ${goalColor(color)} 50%, var(--color-border))` };
 }

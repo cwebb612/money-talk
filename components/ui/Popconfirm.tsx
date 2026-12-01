@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useRef, useState } from "react";
+import Button from "./Button";
 
 interface PopconfirmProps {
   title: string;
@@ -43,46 +44,19 @@ export default function Popconfirm({
   }
 
   return (
-    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
+    <div ref={ref} className="relative inline-block">
       <div onClick={() => setOpen((o) => !o)}>{children}</div>
 
       {open && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: "calc(100% + 8px)",
-            right: 0,
-            width: 220,
-            backgroundColor: "var(--color-bg)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 10,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
-            padding: 12,
-            zIndex: 200,
-          }}
-        >
-          <p className="text-sm mb-3" style={{ color: "var(--color-text)" }}>
-            {title}
-          </p>
+        <div className="overlay-surface absolute bottom-full right-0 z-200 mb-2 w-56 p-3">
+          <p className="mb-3 text-sm">{title}</p>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="text-xs px-3 py-1 rounded-lg"
-              style={{ color: "var(--color-muted)" }}
-              disabled={busy}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={busy}>
               {cancelLabel}
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="text-xs px-3 py-1 rounded-lg font-medium"
-              style={{ backgroundColor: "#dc2626", color: "#ffffff", opacity: busy ? 0.6 : 1 }}
-              disabled={busy}
-            >
+            </Button>
+            <Button variant="danger" size="sm" onClick={handleConfirm} disabled={busy}>
               {busy ? "…" : confirmLabel}
-            </button>
+            </Button>
           </div>
         </div>
       )}

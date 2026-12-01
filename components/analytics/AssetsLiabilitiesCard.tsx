@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import AnalyticsCard from "./AnalyticsCard";
+import CollapsibleCard from "../ui/CollapsibleCard";
 import PresetPicker from "./PresetPicker";
 import StatGrid from "./StatGrid";
 import AssetsLiabilitiesChart from "./AssetsLiabilitiesChart";
-import { changeColor } from "./chartFormat";
+import { changeColor } from "../charts/chartTheme";
 import { AssetLiabilityPoint } from "../../lib/utils/netWorth";
 import { WindowPreset, dateToTimestamp, getChartWindow, sliceWindow, today } from "../../lib/utils/monthWindow";
 
@@ -30,7 +30,7 @@ export default function AssetsLiabilitiesCard({ series }: Props) {
   const ratioChange = currentRatio !== null && startRatio !== null ? currentRatio - startRatio : null;
 
   return (
-    <AnalyticsCard title="Assets vs Liabilities">
+    <CollapsibleCard title="Assets vs Liabilities">
       <div className="mb-4">
         <PresetPicker value={preset} onChange={setPreset} />
       </div>
@@ -55,6 +55,6 @@ export default function AssetsLiabilitiesCard({ series }: Props) {
           ]}
         />
       )}
-    </AnalyticsCard>
+    </CollapsibleCard>
   );
 }

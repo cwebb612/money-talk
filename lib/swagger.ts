@@ -71,9 +71,9 @@ export const getApiDocs = async () => {
             },
           },
         },
-        "/api/v1/accounts/{id}/activity": {
+        "/api/v1/accounts/{id}/history": {
           get: {
-            summary: "Account activity history",
+            summary: "Account history",
             description:
               "Returns the reconciliation history for one account — one value per calendar day.",
             tags: ["Data"],

@@ -13,14 +13,14 @@ import { GoalDTO } from "../../lib/utils/goals";
 
 interface Props {
   accounts: AccountDoc[];
-  activities: { accountId: string; date: string; value: number }[];
+  historyEntries: { accountId: string; date: string; value: number }[];
   notes: NoteDTO[];
   goals: GoalDTO[];
   today: string;
   updatedAt: string;
 }
 
-export default function DashboardClient({ accounts, activities, notes, goals, today, updatedAt }: Props) {
+export default function DashboardClient({ accounts, historyEntries, notes, goals, today, updatedAt }: Props) {
   const router = useRouter();
   const [checked, setChecked] = useState<Set<string>>(
     () => new Set(accounts.map((a) => a._id))
@@ -46,8 +46,8 @@ export default function DashboardClient({ accounts, activities, notes, goals, to
     const includedTypes = new Map(
       includedAccounts.map((a) => [a._id, a.type])
     );
-    return buildNetWorthSeries(activities, includedTypes);
-  }, [activities, includedAccounts]);
+    return buildNetWorthSeries(historyEntries, includedTypes);
+  }, [historyEntries, includedAccounts]);
 
   const hasPieData = includedAccounts.some((a) => a.type !== "liability" && a.currentValue > 0);
 
@@ -64,8 +64,7 @@ export default function DashboardClient({ accounts, activities, notes, goals, to
       </GridModule>
       {hasPieData && (
         <GridModule span="side" stretch>
-          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-          <AssetPieChart accounts={includedAccounts as any} />
+          <AssetPieChart accounts={includedAccounts} />
         </GridModule>
       )}
       <GridModule span="full">

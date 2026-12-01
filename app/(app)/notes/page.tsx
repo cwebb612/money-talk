@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import { PageContainer } from "../../../components/ui/DashboardGrid";
+import PageHeader from "../../../components/ui/PageHeader";
 import ListCard, { ListCardEmpty, ListCardRows } from "../../../components/ui/ListCard";
 import NoteForm from "../../../components/notes/NoteForm";
 import NoteItem from "../../../components/notes/NoteItem";
@@ -50,25 +52,8 @@ export default function NotesPage() {
   }
 
   return (
-    <div className="max-w-2xl desktop:max-w-5xl mx-auto px-4 desktop:px-8 py-8">
-      <div className="mb-6">
-        <Link href="/" className="text-sm" style={{ color: "var(--color-muted)" }}>
-          ← Dashboard
-        </Link>
-      </div>
-
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>
-          Notes
-        </h1>
-        <button
-          onClick={goToComposer}
-          className="text-sm px-3 py-1 rounded-lg font-medium text-black"
-          style={{ backgroundColor: "var(--color-yellow)" }}
-        >
-          + Add Note
-        </button>
-      </div>
+    <PageContainer width="content">
+      <PageHeader title="Notes" showBack actions={<Button onClick={goToComposer}>+ Add Note</Button>} />
 
       <div className="flex flex-col gap-6">
         <NoteFiltersBar filters={filters} accounts={accounts} onChange={setFilters} />
@@ -89,7 +74,7 @@ export default function NotesPage() {
           )}
         </ListCard>
 
-        <div ref={composerRef} style={{ scrollMarginBottom: 32 }}>
+        <div ref={composerRef} className="scroll-mb-8">
           <Card>
             {!loading && (
               <NoteForm
@@ -107,6 +92,6 @@ export default function NotesPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
