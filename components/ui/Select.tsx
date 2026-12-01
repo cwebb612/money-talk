@@ -2,6 +2,7 @@
 
 import { KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { useClickOutside } from "./useClickOutside";
 
 export interface SelectOption {
   value: string;
@@ -25,14 +26,7 @@ export default function Select({ id, value, options, onChange }: SelectProps) {
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const selected = options[selectedIndex];
 
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  useClickOutside(rootRef, open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;

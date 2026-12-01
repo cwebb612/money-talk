@@ -4,10 +4,9 @@ import { Pencil } from "lucide-react";
 import Badge from "../ui/Badge";
 import IconButton from "../ui/IconButton";
 import { ACCOUNT_TYPE_LABELS } from "../accounts/accountTypes";
-import { formatTooltipDate } from "../charts/chartFormat";
+import { formatDate } from "../../lib/utils/format";
 import { AccountType } from "../../lib/db/models/account";
 import { formatUSD } from "../../lib/utils/money";
-import { dateToTimestamp } from "../../lib/utils/monthWindow";
 
 interface HistoryListItemProps {
   date: string;
@@ -27,7 +26,7 @@ export default function HistoryListItem({ date, value, accountName, accountType,
             {accountType && <Badge>{ACCOUNT_TYPE_LABELS[accountType]}</Badge>}
           </p>
         )}
-        <p className="text-xs text-muted">{formatTooltipDate(dateToTimestamp(date))}</p>
+        <p className="text-xs text-muted">{formatDate(date)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <p className="text-sm font-medium tabular-nums">{formatUSD(value)}</p>

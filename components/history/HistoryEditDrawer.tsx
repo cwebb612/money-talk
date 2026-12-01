@@ -11,7 +11,7 @@ import HoldingsEditor, { Holding } from "../accounts/HoldingsEditor";
 import { AccountType } from "../../lib/db/models/account";
 import { parseNumeric, formatNumeric } from "../../lib/utils/money";
 
-export interface EditableHistory {
+export interface EditableHistoryEntry {
   _id: string;
   accountId: string;
   accountType: AccountType;
@@ -22,13 +22,12 @@ export interface EditableHistory {
 }
 
 interface HistoryEditDrawerProps {
-  entry: EditableHistory | null;
+  entry: EditableHistoryEntry | null;
   onClose: () => void;
-  onSaved: () => void;
-  onDeleted: () => void;
+  onChanged: () => void;
 }
 
-export default function HistoryEditDrawer({ entry, onClose, onSaved, onDeleted }: HistoryEditDrawerProps) {
+export default function HistoryEditDrawer({ entry, onClose, onChanged }: HistoryEditDrawerProps) {
   const valueId = useId();
   const [valueStr, setValueStr] = useState("");
   const [holdings, setHoldings] = useState<Holding[]>([]);
@@ -66,7 +65,7 @@ export default function HistoryEditDrawer({ entry, onClose, onSaved, onDeleted }
         const json = await res.json().catch(() => ({}));
         throw new Error(json.error ?? "Failed to save history entry");
       }
-      onSaved();
+      onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -82,7 +81,7 @@ export default function HistoryEditDrawer({ entry, onClose, onSaved, onDeleted }
         const json = await res.json().catch(() => ({}));
         throw new Error(json.error ?? "Failed to delete history entry");
       }
-      onDeleted();
+      onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }

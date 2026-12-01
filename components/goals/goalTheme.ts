@@ -1,4 +1,5 @@
 import { Crown, Gem, LucideIcon } from "lucide-react";
+import { BRAND_COLOR } from "../charts/chartTheme";
 import { GoalColor } from "../../lib/utils/goals";
 
 export interface GoalBadge {
@@ -7,7 +8,7 @@ export interface GoalBadge {
 }
 
 export const GOAL_COLOR_OPTIONS: { value: GoalColor; label: string; swatch: string }[] = [
-  { value: "default", label: "Default", swatch: "var(--color-accent)" },
+  { value: "default", label: "Default", swatch: BRAND_COLOR },
   { value: "red", label: "Red", swatch: "var(--color-goal-red)" },
   { value: "blue", label: "Blue", swatch: "var(--color-goal-blue)" },
   { value: "green", label: "Green", swatch: "var(--color-goal-green)" },

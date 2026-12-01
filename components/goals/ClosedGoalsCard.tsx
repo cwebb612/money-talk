@@ -7,8 +7,7 @@ import Card, { CardTitle } from "../ui/Card";
 import FormError from "../ui/FormError";
 import Popconfirm from "../ui/Popconfirm";
 import { deleteGoal, updateGoal } from "./goalApi";
-import { formatTooltipDate } from "../charts/chartFormat";
-import { dateToTimestamp } from "../../lib/utils/monthWindow";
+import { formatDate } from "../../lib/utils/format";
 import { GoalDTO } from "../../lib/utils/goals";
 
 interface Props {
@@ -51,12 +50,10 @@ export default function ClosedGoalsCard({ goals, onChanged }: Props) {
               className="flex items-center justify-between gap-3 py-3 last:pb-0"
             >
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate">
-                  {goal.title}
-                </p>
+                <p className="text-sm font-medium truncate">{goal.title}</p>
                 <p className="text-xs text-muted">
                   {goal.status === "achieved" && goal.achievedAt
-                    ? `Completed ${formatTooltipDate(dateToTimestamp(goal.achievedAt))}`
+                    ? `Completed ${formatDate(goal.achievedAt)}`
                     : "Archived"}
                 </p>
               </div>

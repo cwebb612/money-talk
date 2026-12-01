@@ -139,9 +139,7 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
 
       {fields.metric === "accounts" && (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-          <legend className={`mb-1.5 ${LABEL_CLASS}`}>
-            Accounts
-          </legend>
+          <legend className={`mb-1.5 ${LABEL_CLASS}`}>Accounts</legend>
           {accounts.map((account) => (
             <label key={account._id} className="flex items-center gap-2 text-sm">
               <input
@@ -159,9 +157,7 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
         {!percent && (
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <span className={LABEL_CLASS}>
-                Target
-              </span>
+              <span className={LABEL_CLASS}>Target</span>
               <SegmentedControl
                 ariaLabel="Target type"
                 value={pickedMode}
@@ -169,9 +165,7 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
                 onChange={setMode}
               />
             </div>
-            <p className="text-xs text-muted">
-              {targetModeDescription(fields.targetMode, direction)}
-            </p>
+            <p className="text-xs text-muted">{targetModeDescription(fields.targetMode, direction)}</p>
           </div>
         )}
 
@@ -300,7 +294,7 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
         <Button type="submit" disabled={!canSave}>
           {saving ? "Saving…" : submitLabel}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

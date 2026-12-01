@@ -44,15 +44,6 @@ export function attachNotesToSeries<P extends { date: string }>(
   return result;
 }
 
-export function formatNoteDate(date: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 export const NO_ACCOUNT = "none";
 
 export interface NoteFilters {

@@ -4,18 +4,11 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import Badge from "../ui/Badge";
 import LastUpdated from "./LastUpdated";
-import { ACCOUNT_TYPE_LABELS } from "./accountTypes";
-import { AccountType } from "../../lib/db/models/account";
+import { ACCOUNT_TYPE_LABELS, AccountSummary } from "./accountTypes";
 import { formatUSD } from "../../lib/utils/money";
 
 interface AccountRowProps {
-  account: {
-    _id: string;
-    name: string;
-    type: AccountType;
-    currentValue: number;
-    lastUpdated?: string | null;
-  };
+  account: AccountSummary;
   checked: boolean;
   onToggle: () => void;
 }

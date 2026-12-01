@@ -57,7 +57,15 @@ export default function AccountForm({
     setError("");
     setLoading(true);
     try {
-      await onSubmit({ name, type, institutionUrl, notes, balance: parseNumeric(balanceStr), holdings, recordedAt: showDateField ? recordedAt : undefined, chartNote: showDateField ? chartNote.trim() : undefined });
+      await onSubmit({
+        name,
+        type,
+        institutionUrl,
+        notes,
+        balance: parseNumeric(balanceStr),
+        holdings,
+        ...(showDateField ? { recordedAt, chartNote: chartNote.trim() } : {}),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {

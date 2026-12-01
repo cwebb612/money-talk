@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import AreaGradient from "../charts/AreaGradient";
 import ChartEmpty from "../charts/ChartEmpty";
-import { formatTooltipDate } from "../charts/chartFormat";
+import { formatTimestamp } from "../../lib/utils/format";
 import { BRAND_COLOR, CHART_MARGIN, CURSOR_LINE, TIME_AXIS_PROPS, TOOLTIP_CLASS, VALUE_AXIS_PROPS } from "../charts/chartTheme";
 import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import { formatUSD } from "../../lib/utils/money";
@@ -60,7 +60,7 @@ function ChartTooltip({ active, payload, seriesLabel, clickable }: ChartTooltipP
 
   return (
     <div className={`${TOOLTIP_CLASS} max-w-70`}>
-      <p className="text-muted">{formatTooltipDate(point.timestamp)}</p>
+      <p className="text-muted">{formatTimestamp(point.timestamp)}</p>
       <p>
         {seriesLabel}: <span className="font-semibold">{formatUSD(point.value)}</span>
       </p>

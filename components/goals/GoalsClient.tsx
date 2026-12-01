@@ -8,17 +8,18 @@ import Card from "../ui/Card";
 import { PageContainer } from "../ui/DashboardGrid";
 import PageHeader from "../ui/PageHeader";
 import Modal from "../ui/Modal";
-import GoalCard, { HistoryPoint } from "./GoalCard";
+import GoalCard from "./GoalCard";
 import GoalForm from "./GoalForm";
 import SuggestionsDrawer from "./SuggestionsDrawer";
 import ClosedGoalsCard from "./ClosedGoalsCard";
+import { HistoryRecord } from "../../lib/utils/netWorth";
 import { createGoal, deleteGoal, reorderGoals, updateGoal } from "./goalApi";
 import { GoalAccount, GoalDTO, GoalFields, buildMetricSeries, emptyGoalFields, goalFieldsOf, suggestGoals } from "../../lib/utils/goals";
 
 interface Props {
   goals: GoalDTO[];
   accounts: GoalAccount[];
-  historyEntries: HistoryPoint[];
+  historyEntries: HistoryRecord[];
   today: string;
 }
 

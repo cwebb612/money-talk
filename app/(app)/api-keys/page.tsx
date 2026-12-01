@@ -10,6 +10,7 @@ import Input from "../../../components/ui/Input";
 import { ListCardEmpty, ListCardRows } from "../../../components/ui/ListCard";
 import PageHeader from "../../../components/ui/PageHeader";
 import { TEXT_LINK_CLASS } from "../../../components/ui/TextButton";
+import { formatTimestamp } from "../../../lib/utils/format";
 
 interface ApiKey {
   _id: string;
@@ -21,12 +22,7 @@ interface ApiKey {
 }
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "Never";
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return iso ? formatTimestamp(iso) : "Never";
 }
 
 export default function ApiKeysPage() {
@@ -37,7 +33,6 @@ export default function ApiKeysPage() {
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,7 +72,6 @@ export default function ApiKeysPage() {
     const res = await fetch(`/api/keys/${id}`, { method: "DELETE" });
     if (res.ok) setKeys((prev) => prev.filter((k) => k._id !== id));
     else setError("Failed to revoke key.");
-    setDeletingId(null);
   }
 
   async function handleCopy() {
@@ -192,7 +186,6 @@ export default function ApiKeysPage() {
                         variant="dangerOutline"
                         size="sm"
                         onClick={() => handleDelete(key._id)}
-                        disabled={deletingId === key._id}
                       >
                         Revoke
                       </Button>

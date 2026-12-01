@@ -10,9 +10,10 @@ import GoalProgressBar from "./GoalProgressBar";
 import GoalChart, { goalChartPoints } from "./GoalChart";
 import { updateGoal } from "./goalApi";
 import { goalBadge, goalColor, themedCardStyle } from "./goalTheme";
-import { formatMonthYear, formatTooltipDate } from "../charts/chartFormat";
+import { formatDate, formatMonthYear } from "../../lib/utils/format";
 import { GAIN_COLOR, LOSS_COLOR } from "../charts/chartTheme";
 import { formatWholeUSD } from "../../lib/utils/money";
+import { HistoryRecord } from "../../lib/utils/netWorth";
 import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import {
   GoalAccount,
@@ -28,16 +29,10 @@ import {
   requiredMonthly,
 } from "../../lib/utils/goals";
 
-export interface HistoryPoint {
-  accountId: string;
-  date: string;
-  value: number;
-}
-
 interface Props {
   goal: GoalDTO;
   accounts: GoalAccount[];
-  historyEntries: HistoryPoint[];
+  historyEntries: HistoryRecord[];
   accountTypes: Map<string, string>;
   today: string;
   canMoveUp: boolean;
@@ -45,10 +40,6 @@ interface Props {
   onMove: (direction: -1 | 1) => void;
   onEdit: () => void;
   onChanged: () => void;
-}
-
-function formatDate(date: string): string {
-  return formatTooltipDate(dateToTimestamp(date));
 }
 
 function HintedButton({ hint, ...props }: ComponentProps<typeof IconButton> & { hint: string }) {
@@ -60,12 +51,8 @@ function HintedButton({ hint, ...props }: ComponentProps<typeof IconButton> & { 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted">
-        {label}
-      </dt>
-      <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums" style={{ color }}>
-        {value}
-      </dd>
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums" style={{ color }}>{value}</dd>
     </div>
   );
 }
@@ -118,9 +105,7 @@ export default function GoalCard(props: Props) {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               {badge && <badge.Icon size={18} style={{ color }} aria-label={badge.label} />}
-              <h2 className="text-base font-semibold">
-                {goal.title}
-              </h2>
+              <h2 className="text-base font-semibold">{goal.title}</h2>
               {progress.reached && (
                 <button
                   type="button"
@@ -132,9 +117,7 @@ export default function GoalCard(props: Props) {
                 </button>
               )}
             </div>
-            <p className="mt-1 text-xs text-muted">
-              {meta}
-            </p>
+            <p className="mt-1 text-xs text-muted">{meta}</p>
           </div>
           <div className="flex items-center shrink-0">
             <HintedButton
@@ -173,13 +156,9 @@ export default function GoalCard(props: Props) {
               <span className="text-2xl font-semibold tracking-tight tabular-nums">
                 {format(progress.current)}
               </span>
-              <span className="text-sm text-muted">
-                {" "}of {format(progress.target)}
-              </span>
+              <span className="text-sm text-muted">{" "}of {format(progress.target)}</span>
             </p>
-            <span className="text-sm font-semibold">
-              {Math.floor(progress.percent)}%
-            </span>
+            <span className="text-sm font-semibold">{Math.floor(progress.percent)}%</span>
           </div>
           <GoalProgressBar percent={progress.percent} label={`${goal.title} progress`} markers color={color} />
         </div>
@@ -204,9 +183,7 @@ export default function GoalCard(props: Props) {
         <GoalChart data={chartData} metric={goal.metric} color={color} />
 
         {goal.notes && (
-          <p className="text-sm whitespace-pre-wrap break-words text-muted">
-            {goal.notes}
-          </p>
+          <p className="text-sm whitespace-pre-wrap break-words text-muted">{goal.notes}</p>
         )}
 
         <FormError message={error} />

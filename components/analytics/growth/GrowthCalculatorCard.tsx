@@ -5,7 +5,7 @@ import CollapsibleCard from "../../ui/CollapsibleCard";
 import StatGrid from "../StatGrid";
 import GrowthInputs from "./GrowthInputs";
 import GrowthChart from "./GrowthChart";
-import { formatMonthYear } from "../../charts/chartFormat";
+import { formatMonthYear } from "../../../lib/utils/format";
 import { changeColor } from "../../charts/chartTheme";
 import { formatWholeUSD } from "../../../lib/utils/money";
 import { AccountTotals } from "../../../lib/utils/netWorth";

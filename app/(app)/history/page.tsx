@@ -11,21 +11,8 @@ import TextButton from "../../../components/ui/TextButton";
 import ListCard, { ListCardEmpty, ListCardRows } from "../../../components/ui/ListCard";
 import { useAccountOptions } from "../../../components/accounts/useAccountOptions";
 import HistoryListItem from "../../../components/history/HistoryListItem";
-import HistoryEditDrawer, { EditableHistory } from "../../../components/history/HistoryEditDrawer";
-import { AccountType } from "../../../lib/db/models/account";
-import { Holding } from "../../../components/accounts/HoldingsEditor";
+import HistoryEditDrawer, { EditableHistoryEntry } from "../../../components/history/HistoryEditDrawer";
 import { rangeStartDate, todayString } from "../../../lib/utils/filters";
-
-interface HistoryEntry {
-  _id: string;
-  accountId: string;
-  accountName: string;
-  accountType: AccountType;
-  value: number;
-  holdings: Holding[];
-  date: string;
-  recordedAt: string;
-}
 
 const PAGE_SIZE = 50;
 
@@ -42,10 +29,10 @@ function hasActiveFilters(filters: HistoryFilters): boolean {
 }
 
 export default function HistoryPage() {
-  const [items, setItems] = useState<HistoryEntry[]>([]);
+  const [items, setItems] = useState<EditableHistoryEntry[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<EditableHistory | null>(null);
+  const [editing, setEditing] = useState<EditableHistoryEntry | null>(null);
   const [filters, setFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const accounts = useAccountOptions();
   const latestRequest = useRef(0);
@@ -56,7 +43,7 @@ export default function HistoryPage() {
       const isLatest = () => request === latestRequest.current;
       fetch(`/api/history?${historyQuery(filters, limit)}`)
         .then((r) => r.json())
-        .then((data: { items: HistoryEntry[]; hasMore: boolean }) => {
+        .then((data: { items: EditableHistoryEntry[]; hasMore: boolean }) => {
           if (!isLatest()) return;
           setItems(data.items);
           setHasMore(data.hasMore);
@@ -87,18 +74,6 @@ export default function HistoryPage() {
     fetchPage(items.length + PAGE_SIZE);
   }
 
-  function handleEdit(entry: HistoryEntry) {
-    setEditing({
-      _id: entry._id,
-      accountId: entry.accountId,
-      accountType: entry.accountType,
-      accountName: entry.accountName,
-      date: entry.date,
-      value: entry.value,
-      holdings: entry.holdings,
-    });
-  }
-
   function handleChanged() {
     setEditing(null);
     fetchPage(Math.max(items.length, PAGE_SIZE));
@@ -123,7 +98,7 @@ export default function HistoryPage() {
                   value={entry.value}
                   accountName={entry.accountName}
                   accountType={entry.accountType}
-                  onEdit={() => handleEdit(entry)}
+                  onEdit={() => setEditing(entry)}
                 />
               ))}
             </ListCardRows>
@@ -140,8 +115,7 @@ export default function HistoryPage() {
       <HistoryEditDrawer
         entry={editing}
         onClose={() => setEditing(null)}
-        onSaved={handleChanged}
-        onDeleted={handleChanged}
+        onChanged={handleChanged}
       />
     </PageContainer>
   );

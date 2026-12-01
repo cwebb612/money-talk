@@ -3,7 +3,7 @@
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
 import { MonthlyChange } from "../../lib/utils/monthlyChange";
 import ChartEmpty from "../charts/ChartEmpty";
-import { formatMonth, formatSignedUSD } from "../charts/chartFormat";
+import { formatMonth, formatSignedUSD } from "../../lib/utils/format";
 import { AXIS_PROPS, CHART_MARGIN, TOOLTIP_PROPS, VALUE_AXIS_PROPS, changeColor } from "../charts/chartTheme";
 
 function formatTick(month: string, index: number) {

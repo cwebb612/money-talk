@@ -5,7 +5,7 @@ import CollapsibleCard from "../ui/CollapsibleCard";
 import PresetPicker from "./PresetPicker";
 import MonthlyChangeChart from "./MonthlyChangeChart";
 import StatGrid from "./StatGrid";
-import { formatMonth, formatSignedUSD } from "../charts/chartFormat";
+import { formatMonth, formatSignedUSD } from "../../lib/utils/format";
 import { changeColor } from "../charts/chartTheme";
 import { formatUSD } from "../../lib/utils/money";
 import { WindowPreset, getWindowStart, today } from "../../lib/utils/monthWindow";

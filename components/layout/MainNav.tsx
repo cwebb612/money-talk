@@ -13,6 +13,12 @@ const NAV_LINKS = [
   { href: "/history", label: "History", Icon: History },
 ];
 
+const LINK_CLASS =
+  "group flex h-9 items-center rounded-md px-1 min-[22.5rem]:px-1.5 phone:px-2 tablet:px-3 text-sm font-medium text-muted transition-colors hover:bg-subtle hover:text-text aria-[current=page]:bg-accent/15 aria-[current=page]:text-accent";
+
+const LABEL_CLASS =
+  "hidden desktop:grid grid-cols-[0fr] transition-[grid-template-columns] duration-300 ease-out group-data-open:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] group-aria-[current=page]:grid-cols-[1fr]";
+
 const OPEN_DELAY_MS = 120;
 
 function useHoverLabels() {
@@ -49,10 +55,10 @@ export default function MainNav() {
           aria-current={pathname === href ? "page" : undefined}
           data-open={open.includes(index) || undefined}
           onMouseEnter={() => enter(index)}
-          className="group flex h-9 items-center rounded-md px-1 min-[22.5rem]:px-1.5 phone:px-2 tablet:px-3 text-sm font-medium text-muted transition-colors hover:bg-subtle hover:text-text aria-[current=page]:bg-accent/15 aria-[current=page]:text-accent"
+          className={LINK_CLASS}
         >
           <Icon size={16} className="shrink-0" />
-          <span className="hidden desktop:grid grid-cols-[0fr] transition-[grid-template-columns] duration-300 ease-out group-data-open:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] group-aria-[current=page]:grid-cols-[1fr]">
+          <span className={LABEL_CLASS}>
             <span className="min-w-0 overflow-hidden whitespace-nowrap">
               <span className="pl-2">{label}</span>
             </span>

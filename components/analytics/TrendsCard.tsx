@@ -6,7 +6,7 @@ import SegmentedControl from "../ui/SegmentedControl";
 import TrendsChart, { SinglePoint, MultiPoint, AccountMeta } from "./TrendsChart";
 import PresetPicker from "./PresetPicker";
 import StatGrid from "./StatGrid";
-import { formatSignedUSD } from "../charts/chartFormat";
+import { formatSignedUSD } from "../../lib/utils/format";
 import { changeColor, seriesColor } from "../charts/chartTheme";
 import { formatUSD } from "../../lib/utils/money";
 import {

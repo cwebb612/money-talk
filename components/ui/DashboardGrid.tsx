@@ -21,20 +21,11 @@ export function PageContainer({ children, width = "full" }: PageContainerProps) 
   );
 }
 
-interface DashboardGridProps {
-  children: ReactNode;
-  className?: string;
+export function DashboardGrid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 desktop:grid-cols-12 gap-6 items-start">{children}</div>;
 }
 
-export function DashboardGrid({ children, className = "" }: DashboardGridProps) {
-  return (
-    <div className={`grid grid-cols-1 desktop:grid-cols-12 gap-6 items-start ${className}`}>
-      {children}
-    </div>
-  );
-}
-
-export type ModuleSpan = "full" | "main" | "side" | "half";
+type ModuleSpan = "full" | "main" | "side" | "half";
 
 const SPAN_CLASSES: Record<ModuleSpan, string> = {
   full: "desktop:col-span-12",

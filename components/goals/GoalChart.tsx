@@ -2,10 +2,9 @@
 
 import { ComposedChart, Area, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import ChartEmpty from "../charts/ChartEmpty";
-import { formatMonthTick, formatTooltipDate } from "../charts/chartFormat";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
 import {
   CHART_MARGIN,
-  CURSOR_LINE,
   NEUTRAL_COLOR,
   TIME_AXIS_PROPS,
   TOOLTIP_PROPS,
@@ -65,8 +64,7 @@ export default function GoalChart({ data, metric, color }: { data: GoalChartPoin
           <YAxis {...VALUE_AXIS_PROPS} tickFormatter={tickFormat} />
           <Tooltip
             {...TOOLTIP_PROPS}
-            cursor={CURSOR_LINE}
-            labelFormatter={formatTooltipDate}
+            labelFormatter={formatTimestamp}
             formatter={(val: unknown, name: unknown) => [formatGoalValue(metric, val as number), name === "actual" ? "Actual" : "Target"]}
           />
           <Area

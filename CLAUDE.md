@@ -137,9 +137,9 @@ The history page reads raw (non-aggregated) history entries instead, through sep
 
 Use Tailwind classes for tokens. Use `style` only for values known at runtime (for example a goal color). Two shared utilities are in `globals.css`: `field-control` (inputs, selects) and `overlay-surface` (menus, tooltips). Put `tabular-nums` on money values only, because it makes hyphens wide in Inter.
 
-Use the shared components in `components/ui/` before you add markup: `Button` (`buttonClass` for links), `IconButton`, `TextButton`, `Card` / `CardHeader` / `CardTitle`, `CollapsibleCard`, `PageContainer` (`width`: `full`, `content`, `narrow`), `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `NumberField`, `SegmentedControl`, `Badge`, `FormError`. `Drawer` and `Modal` are both built on `Overlay`. The app header is in `components/layout/`. On desktop, `MainNav` shows a label only for the current page or on hover or keyboard focus. Its hover state keeps labels to the right open while the pointer moves left, so links do not move away from the pointer; keep this behavior.
+Use the shared components in `components/ui/` before you add markup: `Button` (`buttonClass` for links), `IconButton`, `TextButton`, `Card` / `CardHeader` / `CardTitle`, `CollapsibleCard`, `PageContainer` (`width`: `full`, `content`, `narrow`), `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `NumberField`, `SegmentedControl`, `Badge`, `FormError`, and the `useClickOutside` hook. `Drawer` and `Modal` are both built on `Overlay`. The app header is in `components/layout/`. On desktop, `MainNav` shows a label only for the current page or on hover or keyboard focus. Its hover state keeps labels to the right open while the pointer moves left, so links do not move away from the pointer; keep this behavior.
 
-Charts share `components/charts/`: `chartTheme.ts` (colors, axis and tooltip props), `chartFormat.ts` (date and money labels), `AreaGradient`, `ChartEmpty`, and `BreakdownCard` (both pie charts).
+Charts share `components/charts/`: `chartTheme.ts` (colors, axis and tooltip props), `AreaGradient`, `ChartEmpty`, and `BreakdownCard` (both pie charts).
 
 `lib/theme.ts` saves the theme in `localStorage`. An inline script in `app/layout.tsx` applies it before the first paint on every page.
 
@@ -149,6 +149,7 @@ Named breakpoints live in `app/globals.css` (`@theme`: `--breakpoint-phone` 30re
 
 ### Key utilities
 
+- `lib/utils/format.ts` — shared date and label formatting: `formatDate` (YYYY-MM-DD), `formatTimestamp`, `formatMonthYear`, `formatSignedUSD`
 - `lib/utils/money.ts` — `calculateAccountValue(account)` (pure, no DB) and `formatUSD(value)`
 - `lib/utils/historySync.ts` — `resyncAccountFromHistory(accountId)` recomputes an account's denormalized `balance`/`holdings`/`currentValue` from its latest remaining history entry; called after an entry edit or delete
 - `lib/utils/goals.ts` — pure goal logic: `metricValue`, `targetAt` (fixed, growing, FIRE, Coast FIRE targets over time), `goalProgress`, `buildMetricSeries`, `projectCompletion`, `requiredMonthly`, `suggestGoals`, `validateGoalFields`. FIRE math is in `lib/utils/fire.ts`

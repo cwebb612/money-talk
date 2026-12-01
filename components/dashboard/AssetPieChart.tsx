@@ -1,7 +1,7 @@
 import BreakdownCard from "../charts/BreakdownCard";
-import { AccountDoc } from "./AccountBreakdown";
+import { AccountSummary } from "../accounts/accountTypes";
 
-export default function AssetPieChart({ accounts }: { accounts: AccountDoc[] }) {
+export default function AssetPieChart({ accounts }: { accounts: AccountSummary[] }) {
   const data = accounts
     .filter((a) => a.type !== "liability" && a.currentValue > 0)
     .map((a) => ({ name: a.name, value: a.currentValue }))

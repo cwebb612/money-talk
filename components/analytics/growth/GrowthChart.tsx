@@ -1,7 +1,7 @@
 "use client";
 
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { formatMonthTick, formatMonthYear } from "../../charts/chartFormat";
+import { formatMonthTick, formatMonthYear } from "../../../lib/utils/format";
 import {
   BRAND_COLOR,
   CHART_MARGIN,

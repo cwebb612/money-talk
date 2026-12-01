@@ -6,7 +6,8 @@ import IconButton from "../ui/IconButton";
 import NoteForm from "./NoteForm";
 import { AccountOption } from "../accounts/useAccountOptions";
 import { deleteNote, updateNote } from "./noteApi";
-import { NoteDTO, formatNoteDate } from "../../lib/utils/notes";
+import { formatDate } from "../../lib/utils/format";
+import { NoteDTO } from "../../lib/utils/notes";
 
 interface NoteItemProps {
   note: NoteDTO;
@@ -19,7 +20,7 @@ export default function NoteItem({ note, onChanged, showAccount = true, accounts
   const [editing, setEditing] = useState(false);
 
   const meta = [
-    note.date ? formatNoteDate(note.date) : "No date",
+    note.date ? formatDate(note.date) : "No date",
     showAccount ? note.accountName : null,
     note.authorName,
   ].filter(Boolean);

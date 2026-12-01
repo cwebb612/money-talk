@@ -17,6 +17,8 @@ export function changeColor(change: number | null): string {
   return change > 0 ? GAIN_COLOR : LOSS_COLOR;
 }
 
+export const CURSOR_LINE = { stroke: "var(--color-control)", strokeWidth: 1 };
+
 export const TOOLTIP_CLASS = "overlay-surface px-3 py-2 text-xs";
 
 export const TOOLTIP_PROPS = {
@@ -30,9 +32,8 @@ export const TOOLTIP_PROPS = {
   },
   labelStyle: { color: "var(--color-muted)" },
   itemStyle: { color: "var(--color-text)", padding: 0 },
+  cursor: CURSOR_LINE,
 };
-
-export const CURSOR_LINE = { stroke: "var(--color-control)", strokeWidth: 1 };
 
 export const CHART_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
 

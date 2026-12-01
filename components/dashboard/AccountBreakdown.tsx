@@ -1,20 +1,12 @@
 "use client";
 
 import AccountRow from "../accounts/AccountRow";
+import { AccountSummary } from "../accounts/accountTypes";
 import Card, { CardHeader, CardTitle } from "../ui/Card";
-import { IAccount } from "../../lib/db/models/account";
 import { formatUSD } from "../../lib/utils/money";
 
-export type AccountDoc = {
-  _id: string;
-  name: string;
-  type: IAccount["type"];
-  currentValue: number;
-  lastUpdated?: string | null;
-};
-
 interface AccountBreakdownProps {
-  accounts: AccountDoc[];
+  accounts: AccountSummary[];
   checked: Set<string>;
   onToggle: (id: string) => void;
 }
@@ -49,7 +41,7 @@ function Section({
 }: {
   title: string;
   total: number;
-  accounts: AccountDoc[];
+  accounts: AccountSummary[];
   checked: Set<string>;
   onToggle: (id: string) => void;
 }) {

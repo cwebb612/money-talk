@@ -19,7 +19,7 @@ export default function Card({ children, padded = true, className = "", style }:
 }
 
 export function CardTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-base font-semibold text-text">{children}</h2>;
+  return <h2 className="text-base font-semibold">{children}</h2>;
 }
 
 export function CardHeader({ children }: { children: ReactNode }) {

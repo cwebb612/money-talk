@@ -12,11 +12,10 @@ import {
 import { formatUSD } from "../../lib/utils/money";
 import AreaGradient from "../charts/AreaGradient";
 import ChartEmpty from "../charts/ChartEmpty";
-import { formatMonthTick, formatTooltipDate } from "../charts/chartFormat";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
 import {
   BRAND_COLOR,
   CHART_MARGIN,
-  CURSOR_LINE,
   TIME_AXIS_PROPS,
   TOOLTIP_PROPS,
   VALUE_AXIS_PROPS,
@@ -80,14 +79,8 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
           <YAxis {...VALUE_AXIS_PROPS} />
           <Tooltip
             {...TOOLTIP_PROPS}
-          cursor={CURSOR_LINE}
-            labelFormatter={formatTooltipDate}
-            formatter={(val: unknown, name: unknown) => {
-              const formatted = formatUSD(val as number);
-              if (name === "trend") return [formatted, "Trend"];
-              if (name === "projection") return [formatted, "Projection"];
-              return [formatted, "Net Worth"];
-            }}
+            labelFormatter={formatTimestamp}
+            formatter={(val: unknown, name: unknown) => [formatUSD(val as number), name === "trend" ? "Trend" : "Net Worth"]}
           />
           <Area
             type="monotone"
@@ -121,8 +114,7 @@ export default function TrendsChart({ mode, singleData, multiData, accounts, dom
         <YAxis {...VALUE_AXIS_PROPS} />
         <Tooltip
           {...TOOLTIP_PROPS}
-          cursor={CURSOR_LINE}
-          labelFormatter={formatTooltipDate}
+          labelFormatter={formatTimestamp}
           formatter={(val: unknown, name: unknown) => {
             const acc = accounts.find((a) => a.id === name);
             return [formatUSD(val as number), acc?.name ?? String(name)];

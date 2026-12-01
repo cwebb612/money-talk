@@ -4,16 +4,17 @@ import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import NetWorthCard from "./NetWorthCard";
 import AssetPieChart from "./AssetPieChart";
-import AccountBreakdown, { AccountDoc } from "./AccountBreakdown";
+import AccountBreakdown from "./AccountBreakdown";
+import { AccountSummary } from "../accounts/accountTypes";
 import GoalsSummaryCard from "./GoalsSummaryCard";
-import { buildNetWorthSeries } from "../../lib/utils/netWorth";
+import { HistoryRecord, buildNetWorthSeries } from "../../lib/utils/netWorth";
 import { DashboardGrid, GridModule } from "../ui/DashboardGrid";
 import { NoteDTO } from "../../lib/utils/notes";
 import { GoalDTO } from "../../lib/utils/goals";
 
 interface Props {
-  accounts: AccountDoc[];
-  historyEntries: { accountId: string; date: string; value: number }[];
+  accounts: AccountSummary[];
+  historyEntries: HistoryRecord[];
   notes: NoteDTO[];
   goals: GoalDTO[];
   today: string;

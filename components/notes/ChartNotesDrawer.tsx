@@ -6,7 +6,8 @@ import { LABEL_CLASS } from "../ui/Field";
 import NoteForm from "./NoteForm";
 import NoteItem from "./NoteItem";
 import { createNote } from "./noteApi";
-import { NoteDTO, formatNoteDate } from "../../lib/utils/notes";
+import { formatDate } from "../../lib/utils/format";
+import { NoteDTO } from "../../lib/utils/notes";
 
 interface ChartNotesDrawerProps {
   date: string | null;
@@ -20,7 +21,7 @@ export default function ChartNotesDrawer({ date, notes, accountId, onClose, onCh
   const [formKey, setFormKey] = useState(0);
 
   return (
-    <Drawer open={date !== null} onClose={onClose} title={date ? formatNoteDate(date) : ""}>
+    <Drawer open={date !== null} onClose={onClose} title={date ? formatDate(date) : ""}>
       {date && (
         <div className="flex flex-col gap-4">
           {notes.length > 0 && (

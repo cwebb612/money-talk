@@ -162,7 +162,7 @@ export default function NoteForm({
           {saving ? "Saving…" : submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
         )}

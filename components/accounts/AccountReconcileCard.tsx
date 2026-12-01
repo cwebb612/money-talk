@@ -44,16 +44,12 @@ export default function AccountReconcileCard({ account, onUpdate, onRefreshPrice
     setEditing(false);
   }
 
-  function cancelEditing() {
-    setEditing(false);
-  }
-
   return (
     <Card>
       <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
         <CardTitle>{editing ? "Edit Account" : "Reconcile"}</CardTitle>
         {editing ? (
-          <IconButton label="Cancel" onClick={cancelEditing} className="-mr-2">
+          <IconButton label="Cancel" onClick={() => setEditing(false)} className="-mr-2">
             <X size={18} />
           </IconButton>
         ) : (

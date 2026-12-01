@@ -10,6 +10,7 @@ import Field from "../../../components/ui/Field";
 import Input from "../../../components/ui/Input";
 import { ListCardRows } from "../../../components/ui/ListCard";
 import PageHeader from "../../../components/ui/PageHeader";
+import { formatTimestamp } from "../../../lib/utils/format";
 
 interface User {
   _id: string;
@@ -19,12 +20,7 @@ interface User {
 }
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "Never";
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return iso ? formatTimestamp(iso) : "Never";
 }
 
 interface UserFieldsProps {

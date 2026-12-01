@@ -7,7 +7,7 @@ import SettingsMenu from "./SettingsMenu";
 export default function AppHeader() {
   return (
     <header className="sticky top-0 z-60 border-b border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 phone:px-3 tablet:px-6 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2 phone:px-3 tablet:px-6 py-3">
         <Link href="/" className="flex rounded-md">
           <Brand />
         </Link>

@@ -20,9 +20,9 @@ function useIsDesktop(): boolean {
   );
 }
 
-export function useCollapsible(defaultOpen = true) {
+export function useCollapsible() {
   const isDesktop = useIsDesktop();
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(true);
 
   return {
     expanded: open || isDesktop,

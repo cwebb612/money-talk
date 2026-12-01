@@ -6,7 +6,7 @@ import NetWorthChart from "./NetWorthChart";
 import Card from "../ui/Card";
 import SegmentedControl from "../ui/SegmentedControl";
 import { changeColor } from "../charts/chartTheme";
-import { formatSignedUSD } from "../charts/chartFormat";
+import { formatSignedUSD } from "../../lib/utils/format";
 import { dateToTimestamp } from "../../lib/utils/monthWindow";
 import { CollapsibleHeader, useCollapsible } from "../ui/Collapsible";
 import { NoteDTO } from "../../lib/utils/notes";

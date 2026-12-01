@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Key, LogOut, Moon, Settings, Sun, Users } from "lucide-react";
 import IconButton from "../ui/IconButton";
+import { useClickOutside } from "../ui/useClickOutside";
 import SignOutDialog from "./SignOutDialog";
 import { Theme, applyTheme, currentTheme } from "../../lib/theme";
 
@@ -23,13 +24,7 @@ export default function SettingsMenu() {
   const [theme, setTheme] = useState<Theme>("dark");
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  useClickOutside(menuRef, open, () => setOpen(false));
 
   function toggleMenu() {
     setTheme(currentTheme());

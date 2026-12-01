@@ -5,7 +5,7 @@ import { NameType, ValueType } from "recharts/types/component/DefaultTooltipCont
 import { formatUSD } from "../../lib/utils/money";
 import AreaGradient from "../charts/AreaGradient";
 import ChartEmpty from "../charts/ChartEmpty";
-import { formatMonthTick, formatTooltipDate } from "../charts/chartFormat";
+import { formatMonthTick, formatTimestamp } from "../../lib/utils/format";
 import {
   CHART_MARGIN,
   CURSOR_LINE,
@@ -34,12 +34,10 @@ function BreakdownTooltip({ active, payload, label }: TooltipContentProps<ValueT
 
   return (
     <div className={`${TOOLTIP_CLASS} flex flex-col gap-1`}>
-      <div className="text-muted">{formatTooltipDate(label)}</div>
+      <div className="text-muted">{formatTimestamp(label)}</div>
       <div style={{ color: GAIN_COLOR }}>Assets: {formatUSD(assets)}</div>
       <div style={{ color: LOSS_COLOR }}>Liabilities: {formatUSD(liabilities)}</div>
-      <div className="font-semibold">
-        Net Worth: {formatUSD(assets - liabilities)}
-      </div>
+      <div className="font-semibold">Net Worth: {formatUSD(assets - liabilities)}</div>
     </div>
   );
 }

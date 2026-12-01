@@ -1,4 +1,5 @@
-import { formatUSD } from "../../lib/utils/money";
+import { formatUSD } from "./money";
+import { dateToTimestamp } from "./monthWindow";
 
 export function formatSignedUSD(value: number): string {
   return `${value >= 0 ? "+" : ""}${formatUSD(value)}`;
@@ -15,8 +16,12 @@ export function formatMonthTick(ts: number, index: number): string {
   return d.toLocaleDateString("en-US", showYear ? { month: "short", year: "numeric" } : { month: "short" });
 }
 
-export function formatTooltipDate(ts: unknown): string {
-  return new Date(ts as number).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+export function formatTimestamp(value: unknown): string {
+  return new Date(value as number | string).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function formatDate(date: string): string {
+  return formatTimestamp(dateToTimestamp(date));
 }
 
 export function formatMonthYear(ts: number): string {
