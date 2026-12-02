@@ -8,6 +8,7 @@ import Select from "../ui/Select";
 import SegmentedControl from "../ui/SegmentedControl";
 import Textarea from "../ui/Textarea";
 import Field from "../ui/Field";
+import DatePicker from "../ui/DatePicker";
 import FormError from "../ui/FormError";
 import { AccountOption } from "../accounts/useAccountOptions";
 import { NOTE_MAX_LENGTH } from "../../lib/utils/notes";
@@ -105,25 +106,12 @@ export default function NoteForm({
       <div className={`grid grid-cols-1 gap-4 ${accounts ? "desktop:grid-cols-2" : ""}`}>
         <Field label="Date" htmlFor={dateInputId}>
           <div className="flex gap-2">
-            <div className={`field-control relative h-9 min-w-0 flex-1 ${undated ? "border-dashed" : ""}`}>
-              <input
-                id={dateInputId}
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                disabled={undated}
-                aria-hidden={undated}
-                tabIndex={undated ? -1 : undefined}
-                className={`flex size-full items-center px-3 outline-none transition-opacity duration-150 ${undated ? "opacity-0" : ""}`}
-              />
-              <div
-                aria-hidden={!undated}
-                className={`pointer-events-none absolute inset-0 flex items-center px-3 text-muted transition-opacity duration-150 ${
-                  undated ? "" : "opacity-0"
-                }`}
-              >
-                No date
-              </div>
+            <div className="min-w-0 flex-1">
+              {undated ? (
+                <div className="field-control flex h-9 items-center border-dashed px-3 text-muted">No date</div>
+              ) : (
+                <DatePicker id={dateInputId} value={date} onChange={setDate} />
+              )}
             </div>
             <div className="flex shrink-0">
               <SegmentedControl

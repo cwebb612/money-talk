@@ -5,6 +5,7 @@ import Button from "../ui/Button";
 import Field from "../ui/Field";
 import FormError from "../ui/FormError";
 import Input from "../ui/Input";
+import DatePicker from "../ui/DatePicker";
 import SegmentedControl from "../ui/SegmentedControl";
 import Textarea from "../ui/Textarea";
 import { ACCOUNT_TYPE_OPTIONS } from "./accountTypes";
@@ -135,13 +136,7 @@ export default function AccountForm({
       {showDateField && (
         <>
           <Field label="Date" htmlFor={`${id}-date`}>
-            <Input
-              id={`${id}-date`}
-              type="date"
-              value={recordedAt}
-              onChange={(e) => setRecordedAt(e.target.value)}
-              required
-            />
+            <DatePicker id={`${id}-date`} value={recordedAt} onChange={setRecordedAt} />
           </Field>
 
           <Field label="Chart Note (optional)" htmlFor={`${id}-chart-note`}>

@@ -6,6 +6,7 @@ import Button from "../ui/Button";
 import Field, { LABEL_CLASS } from "../ui/Field";
 import FormError from "../ui/FormError";
 import Input from "../ui/Input";
+import DatePicker from "../ui/DatePicker";
 import Select from "../ui/Select";
 import SegmentedControl from "../ui/SegmentedControl";
 import Textarea from "../ui/Textarea";
@@ -217,12 +218,11 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
 
           {fields.targetMode === "contribution" && (
             <Field label="Start date" htmlFor={startId}>
-              <Input
+              <DatePicker
                 id={startId}
-                type="date"
                 value={fields.startDate ?? today}
                 max={today}
-                onChange={(e) => set({ startDate: e.target.value || today })}
+                onChange={(startDate) => set({ startDate })}
               />
             </Field>
           )}
@@ -265,12 +265,13 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
 
       <div className="grid grid-cols-1 tablet:grid-cols-2 gap-4">
         <Field label="Target date (optional)" htmlFor={dateId}>
-          <Input
+          <DatePicker
             id={dateId}
-            type="date"
             value={fields.targetDate ?? ""}
             min={today}
-            onChange={(e) => set({ targetDate: e.target.value || null })}
+            placeholder="No target date"
+            clearable
+            onChange={(value) => set({ targetDate: value || null })}
           />
         </Field>
         <Field label="Color">

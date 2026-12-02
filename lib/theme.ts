@@ -1,11 +1,14 @@
-export type Theme = "dark" | "light";
+export const THEMES = ["dark", "light", "pink"] as const;
+
+export type Theme = (typeof THEMES)[number];
 
 const STORAGE_KEY = "theme";
 
-export const THEME_INIT_SCRIPT = `try{document.documentElement.dataset.theme=localStorage.getItem("${STORAGE_KEY}")==="light"?"light":"dark"}catch{}`;
+export const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem("${STORAGE_KEY}");document.documentElement.dataset.theme=${JSON.stringify(THEMES)}.indexOf(t)>-1?t:"dark"}catch{}`;
 
 export function currentTheme(): Theme {
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  const theme = document.documentElement.dataset.theme;
+  return THEMES.find((t) => t === theme) ?? "dark";
 }
 
 export function applyTheme(theme: Theme) {
