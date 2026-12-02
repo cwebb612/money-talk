@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Key, LogOut, Moon, Settings, Sun, Users } from "lucide-react";
+import { Heart, Key, LogOut, Moon, Settings, Sun, Users } from "lucide-react";
 import IconButton from "../ui/IconButton";
 import { useClickOutside } from "../ui/useClickOutside";
 import SignOutDialog from "./SignOutDialog";
@@ -12,6 +12,12 @@ import { Theme, applyTheme, currentTheme } from "../../lib/theme";
 const MENU_LINKS = [
   { href: "/users", label: "Users", Icon: Users },
   { href: "/api-keys", label: "API Keys", Icon: Key },
+];
+
+const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Moon }[] = [
+  { value: "dark", label: "Dark", Icon: Moon },
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "pink", label: "Pink", Icon: Heart },
 ];
 
 const ITEM_CLASS =
@@ -31,8 +37,7 @@ export default function SettingsMenu() {
     setOpen((o) => !o);
   }
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+  function chooseTheme(next: Theme) {
     applyTheme(next);
     setTheme(next);
   }
@@ -42,8 +47,6 @@ export default function SettingsMenu() {
     setSigningOut(true);
   }
 
-  const ThemeIcon = theme === "dark" ? Sun : Moon;
-
   return (
     <div ref={menuRef} className="relative">
       <IconButton label="Settings menu" aria-expanded={open} onClick={toggleMenu} className="border border-border">
@@ -52,11 +55,22 @@ export default function SettingsMenu() {
 
       {open && (
         <div className="overlay-surface absolute right-0 top-full z-50 mt-2 w-52 divide-y divide-border">
-          <div className="p-1">
-            <button type="button" onClick={toggleTheme} className={ITEM_CLASS}>
-              <ThemeIcon size={16} className="text-muted" />
-              {theme === "dark" ? "Light Mode" : "Dark Mode"}
-            </button>
+          <div className="p-2">
+            <p className="mb-1.5 px-0.5 text-xs font-medium text-muted">Theme</p>
+            <div role="group" aria-label="Theme" className="grid grid-cols-3 gap-0.5 rounded-md border border-border bg-bg p-0.5">
+              {THEME_OPTIONS.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => chooseTheme(value)}
+                  aria-pressed={theme === value}
+                  className="flex flex-col items-center gap-1 rounded py-1.5 text-xs font-medium text-muted transition-colors hover:text-text aria-pressed:bg-accent/15 aria-pressed:text-accent"
+                >
+                  <Icon size={16} />
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="p-1">
             {MENU_LINKS.map(({ href, label, Icon }) => (

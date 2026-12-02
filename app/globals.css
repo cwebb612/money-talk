@@ -100,6 +100,47 @@
   --color-chart-8: #f075ab;
 }
 
+[data-theme="pink"] {
+  color-scheme: light;
+
+  --color-bg: #fff4f8;
+  --color-card: #ffffff;
+  --color-raised: #ffffff;
+  --color-subtle: #fde6f0;
+  --color-border: #f6cfe0;
+  --color-control: #c0708f;
+  --color-shadow: rgb(190 30 110 / 0.14);
+  --color-scrim: rgb(61 24 48 / 0.4);
+
+  --color-text: #3d1830;
+  --color-muted: #8c4a6c;
+
+  --color-accent: #d11b73;
+  --color-primary: #d11b73;
+  --color-primary-hover: #b0125f;
+  --color-on-primary: #ffffff;
+  --color-danger: #c8102e;
+  --color-danger-hover: #a00c24;
+
+  --color-positive: #067a4c;
+  --color-negative: #c8102e;
+  --color-warning: #a84a05;
+
+  --color-goal-red: #dc3434;
+  --color-goal-blue: #2f86ee;
+  --color-goal-green: #05944f;
+  --color-goal-pink: #e0408a;
+
+  --color-chart-1: #d11b73;
+  --color-chart-2: #00b894;
+  --color-chart-3: #f96d20;
+  --color-chart-4: #6a42ea;
+  --color-chart-5: #ee3f42;
+  --color-chart-6: #2f8ff2;
+  --color-chart-7: #008f1a;
+  --color-chart-8: #2355c0;
+}
+
 @layer base {
   html {
     scroll-padding-top: 5rem;
@@ -107,6 +148,17 @@
 
   body {
     @apply bg-bg text-text font-sans;
+  }
+
+  [data-theme="pink"] body {
+    background-image: radial-gradient(var(--color-subtle) 1.5px, transparent 1.5px);
+    background-size: 22px 22px;
+    background-attachment: fixed;
+  }
+
+  [data-theme="pink"] ::selection {
+    background-color: var(--color-subtle);
+    color: var(--color-accent);
   }
 
   button:not(:disabled),
