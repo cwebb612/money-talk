@@ -21,6 +21,7 @@ import {
   monthOf,
   shiftMonth,
   toDateString,
+  weekdayOf,
 } from "../../lib/utils/calendar";
 
 const POPOVER_WIDTH = 288;
@@ -52,6 +53,7 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
   const [position, setPosition] = useState<Position | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const focusPending = useRef(false);
 
   const today = todayString();
   const todayAllowed = isWithinRange(today, min, max);
@@ -62,6 +64,7 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
     setFocused(start);
     setView("days");
     setPosition(null);
+    focusPending.current = true;
     setOpen(true);
   }
 
@@ -108,13 +111,15 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
   const placed = position !== null;
 
   useEffect(() => {
-    if (!open || !placed) return;
+    if (!open || !placed || !focusPending.current) return;
+    focusPending.current = false;
     const selector = view === "days" ? `[data-date="${focused}"]` : `[data-month="${shown.month}"]`;
     popoverRef.current?.querySelector<HTMLButtonElement>(selector)?.focus();
   }, [open, placed, view, focused, shown.month]);
 
   function moveFocus(date: string) {
     const next = clampDate(date, min, max);
+    focusPending.current = true;
     setFocused(next);
     setShown(monthOf(next));
   }
@@ -130,7 +135,7 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
       moveFocus(addMonthsClamped(focused, months));
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
-      const weekday = new Date(`${focused}T00:00`).getDay();
+      const weekday = weekdayOf(focused);
       moveFocus(addDays(focused, e.key === "Home" ? -weekday : 6 - weekday));
     }
   }
@@ -142,8 +147,22 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
       if (view === "months") setView("days");
       else close();
     } else if (e.key === "Tab") {
-      close(false);
+      trapTab(e);
     }
+  }
+
+  function trapTab(e: KeyboardEvent<HTMLDivElement>) {
+    const items = popoverRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"])');
+    if (!items?.length) return;
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (document.activeElement !== edge) return;
+    e.preventDefault();
+    (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+  }
+
+  function toggleView() {
+    focusPending.current = true;
+    setView(view === "days" ? "months" : "days");
   }
 
   function monthAllowed(month: number): boolean {
@@ -153,23 +172,22 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
   }
 
   function pickMonth(month: number) {
+    focusPending.current = true;
     setShown({ year: shown.year, month });
     setFocused(clampDate(toDateString(shown.year, month, 1), min, max));
     setView("days");
   }
 
-  function stepShown(delta: number) {
-    setShown((current) => shiftMonth(current, delta));
-  }
+  const step = view === "days" ? 1 : 12;
+  const viewMonth = view === "days" ? shown.month : 0;
+  const prevDisabled = !!min && toDateString(shown.year, viewMonth, 1) <= min;
+  const nextDisabled = !!max && toDateString(shown.year, viewMonth + step, 1) > max;
+  const selectedMonth = value ? monthOf(value) : null;
 
-  const prevDisabled =
-    view === "days"
-      ? !!min && toDateString(shown.year, shown.month, 0) < min
-      : !!min && toDateString(shown.year - 1, 11, 31) < min;
-  const nextDisabled =
-    view === "days"
-      ? !!max && toDateString(shown.year, shown.month + 1, 1) > max
-      : !!max && toDateString(shown.year + 1, 0, 1) > max;
+  function stepShown(delta: number) {
+    setShown(shiftMonth(shown, delta));
+    if (view === "days") setFocused(clampDate(addMonthsClamped(focused, delta), min, max));
+  }
 
   const popover = (
     <div
@@ -183,14 +201,14 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
       <div className="mb-2 flex items-center justify-between gap-1">
         <IconButton
           label={view === "days" ? "Previous month" : "Previous year"}
-          onClick={() => stepShown(view === "days" ? -1 : -12)}
+          onClick={() => stepShown(-step)}
           disabled={prevDisabled}
         >
           <ChevronLeft size={16} />
         </IconButton>
         <button
           type="button"
-          onClick={() => setView(view === "days" ? "months" : "days")}
+          onClick={toggleView}
           aria-label={view === "days" ? "Choose month and year" : "Back to days"}
           className="flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold transition-colors hover:bg-subtle"
         >
@@ -199,7 +217,7 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
         </button>
         <IconButton
           label={view === "days" ? "Next month" : "Next year"}
-          onClick={() => stepShown(view === "days" ? 1 : 12)}
+          onClick={() => stepShown(step)}
           disabled={nextDisabled}
         >
           <ChevronRight size={16} />
@@ -246,7 +264,7 @@ export default function DatePicker({ id, value, onChange, min, max, placeholder 
       ) : (
         <div className="grid grid-cols-3 gap-1">
           {MONTH_LABELS.map((label, month) => {
-            const current = value !== "" && monthOf(value).year === shown.year && monthOf(value).month === month;
+            const current = selectedMonth?.year === shown.year && selectedMonth.month === month;
             return (
               <button
                 key={label}

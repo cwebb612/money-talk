@@ -5,6 +5,7 @@ import {
   isWithinRange,
   monthGrid,
   shiftMonth,
+  weekdayOf,
 } from "../../lib/utils/calendar";
 
 describe("monthGrid", () => {
@@ -18,6 +19,13 @@ describe("monthGrid", () => {
 
   it("starts on the 1st when the month begins on a Sunday", () => {
     expect(monthGrid({ year: 2026, month: 1 })[0]).toBe("2026-02-01");
+  });
+});
+
+describe("weekdayOf", () => {
+  it("returns 0 for Sunday and 6 for Saturday", () => {
+    expect(weekdayOf("2026-11-29")).toBe(0);
+    expect(weekdayOf("2026-12-05")).toBe(6);
   });
 });
 

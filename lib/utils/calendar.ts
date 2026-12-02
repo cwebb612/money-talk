@@ -21,6 +21,11 @@ export function parseDateString(value: string): { year: number; month: number; d
   return { year, month: month - 1, day };
 }
 
+export function weekdayOf(value: string): number {
+  const { year, month, day } = parseDateString(value);
+  return new Date(year, month, day).getDay();
+}
+
 export function monthOf(value: string): MonthRef {
   const { year, month } = parseDateString(value);
   return { year, month };

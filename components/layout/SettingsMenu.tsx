@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, Key, LogOut, Moon, Settings, Sun, Users } from "lucide-react";
+import { Heart, Key, LogOut, LucideIcon, Moon, Settings, Sun, Users } from "lucide-react";
 import IconButton from "../ui/IconButton";
 import { useClickOutside } from "../ui/useClickOutside";
 import SignOutDialog from "./SignOutDialog";
@@ -14,7 +14,7 @@ const MENU_LINKS = [
   { href: "/api-keys", label: "API Keys", Icon: Key },
 ];
 
-const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Moon }[] = [
+const THEME_OPTIONS: { value: Theme; label: string; Icon: LucideIcon }[] = [
   { value: "dark", label: "Dark", Icon: Moon },
   { value: "light", label: "Light", Icon: Sun },
   { value: "pink", label: "Pink", Icon: Heart },

@@ -222,7 +222,7 @@ export default function GoalForm({ initial, accounts, submitLabel, onSubmit, onC
                 id={startId}
                 value={fields.startDate ?? today}
                 max={today}
-                onChange={(value) => set({ startDate: value || today })}
+                onChange={(startDate) => set({ startDate })}
               />
             </Field>
           )}
