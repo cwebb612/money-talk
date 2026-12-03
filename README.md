@@ -217,6 +217,7 @@ Sign-in locks for 15 minutes after 10 failed attempts for one username, or 30 fa
 - Put the app behind a reverse proxy with HTTPS (Caddy, Traefik, nginx). The session cookie gets the `Secure` flag when the request arrives over HTTPS (the proxy must send `X-Forwarded-Proto`). Set `COOKIE_SECURE=true` to force it.
 - Do not publish the MongoDB port. The bundled `docker-compose.yml` keeps MongoDB on the internal Docker network.
 - The container runs as the non-root `node` user.
+- The per-IP sign-in limit uses the address that your reverse proxy adds to `X-Forwarded-For`. Without a proxy, only the per-username limit applies.
 
 ---
 

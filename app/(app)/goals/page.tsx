@@ -1,4 +1,5 @@
 import connect from "../../../lib/db/mongodb";
+import { requirePageUser } from "../../../lib/auth/currentUser";
 import HistoryEntry from "../../../lib/db/models/historyEntry";
 import { findGoals, loadGoalAccounts } from "../../../lib/db/goalQueries";
 import { todayString } from "../../../lib/utils/filters";
@@ -7,6 +8,7 @@ import GoalsClient from "../../../components/goals/GoalsClient";
 export const dynamic = "force-dynamic";
 
 export default async function GoalsPage() {
+  await requirePageUser();
   await connect();
 
   const [goals, accounts, historyEntries] = await Promise.all([

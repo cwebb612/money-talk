@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import connect from "../../../../lib/db/mongodb";
 import User, { USERNAME_COLLATION } from "../../../../lib/db/models/user";
 import { burnPasswordCompare, comparePassword } from "../../../../lib/auth/password";
-import { PASSWORD_MAX_BYTES } from "../../../../lib/auth/passwordPolicy";
 import { signToken, setSessionCookie } from "../../../../lib/auth/session";
 import { clientIp, createRateLimiter } from "../../../../lib/auth/rateLimit";
 
 const WINDOW_MS = 15 * 60 * 1000;
+const MAX_USERNAME_LENGTH = 64;
+const MAX_PASSWORD_LENGTH = 256;
 const perUsername = createRateLimiter(10, WINDOW_MS);
 const perIp = createRateLimiter(30, WINDOW_MS);
 
@@ -21,30 +22,35 @@ function tooMany(retryAfter: number): NextResponse {
   );
 }
 
+async function checkPassword(user: { passwordHash: string } | null, password: string): Promise<boolean> {
+  if (user) return comparePassword(password, user.passwordHash);
+  await burnPasswordCompare(password);
+  return false;
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const username = typeof body?.username === "string" ? body.username.trim() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
-  if (!username || !password || username.length > 64 || password.length > PASSWORD_MAX_BYTES * 4) {
+  if (!username || !password || username.length > MAX_USERNAME_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return invalid();
   }
 
   const ipKey = clientIp(request.headers);
   const userKey = username.toLowerCase();
-  const retryAfter = Math.max(perIp.isBlocked(ipKey), perUsername.isBlocked(userKey));
+  const retryAfter = Math.max(ipKey ? perIp.retryAfter(ipKey) : 0, perUsername.retryAfter(userKey));
   if (retryAfter > 0) return tooMany(retryAfter);
+
+  if (ipKey) perIp.recordAttempt(ipKey);
+  perUsername.recordAttempt(userKey);
 
   await connect();
   const user = await User.findOne({ username }).collation(USERNAME_COLLATION);
+  const valid = await checkPassword(user, password);
+  if (!user || !valid) return invalid();
 
-  const valid = user ? await comparePassword(password, user.passwordHash) : (await burnPasswordCompare(password), false);
-  if (!user || !valid) {
-    perIp.recordFailure(ipKey);
-    perUsername.recordFailure(userKey);
-    return invalid();
-  }
-
+  if (ipKey) perIp.undoAttempt(ipKey);
   perUsername.reset(userKey);
   await User.updateOne({ _id: user._id }, { lastLoginAt: new Date() });
 

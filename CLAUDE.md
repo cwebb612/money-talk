@@ -90,7 +90,9 @@ Docker images can also be published manually via **Actions → Publish to Docker
 - `proxy.ts` guards all `/(app)` routes. It reads the `token` httpOnly cookie and calls `verifyToken` (a fast JWT check). Unauthenticated requests redirect to `/login`. For `/api/*` (except `/api/v1/*`) it blocks state-changing requests with `Sec-Fetch-Site` other than `same-origin`/`none` or with a non-JSON `Content-Type` (`lib/auth/csrf.ts`).
 - Route handlers and the `(app)` layout call `getSessionUser()` / `getSessionUserId()` from `lib/auth/currentUser.ts`. These load the user from the DB and compare the JWT `sv` claim with `User.sessionVersion`, so a deleted user, a password change or a role change ends old sessions. Use them for every new session-gated route; never read the cookie directly.
 - `instrumentation.ts` calls `checkStartupConfig` (`lib/startupChecks.ts`), which stops the server at startup when `JWT_SECRET` is missing, shorter than 32 characters, or the example value.
-- The login route rate-limits failed attempts in memory (`lib/auth/rateLimit.ts`): 10 per username and 30 per IP in 15 minutes.
+- The login route rate-limits attempts in memory (`lib/auth/rateLimit.ts`): 10 per username and 30 per IP in 15 minutes. An attempt counts before the password check, so parallel requests can't pass the limit. The IP is the right-most `X-Forwarded-For` address (the one the nearest proxy added).
+- Server pages that read the database call `requirePageUser()` themselves. The `(app)` layout check alone is not enough, because Next.js does not re-render a shared layout on client-side navigation.
+- Changes to a user (`PUT` / `DELETE /api/users/[id]`) run one at a time through `serializeUserChange`, so two requests can't remove the last admin together.
 - Auth API routes live at `app/api/auth/login` and `app/api/auth/logout`.
 - On first DB connection, `lib/db/migrations.ts` runs idempotent security migrations (users without `role` become `admin`; plaintext API keys become SHA-256 `keyHash`). Then `lib/db/seed.ts` creates an admin from `APP_USERNAME` + `APP_PASSWORD` only if no admin exists and the password meets the policy.
 
@@ -158,7 +160,7 @@ Named breakpoints live in `app/globals.css` (`@theme`: `--breakpoint-phone` 30re
 - `lib/utils/historySync.ts` — `resyncAccountFromHistory(accountId)` recomputes an account's denormalized `balance`/`holdings`/`currentValue` from its latest remaining history entry; called after an entry edit or delete
 - `lib/utils/goals.ts` — pure goal logic: `metricValue`, `targetAt` (fixed, growing, FIRE, Coast FIRE targets over time), `goalProgress`, `buildMetricSeries`, `projectCompletion`, `requiredMonthly`, `suggestGoals`, `validateGoalFields`. FIRE math is in `lib/utils/fire.ts`
 - `lib/auth/session.ts` — `signToken`, `verifyToken`, `setSessionCookie`, `clearSessionCookie`
-- `lib/auth/password.ts` — `hashPassword`, `comparePassword` (bcryptjs, saltRounds: 10)
+- `lib/auth/password.ts` — `hashPassword`, `comparePassword`, `burnPasswordCompare` (equal timing for unknown usernames) (bcryptjs, saltRounds: 12)
 - `lib/auth/apiKey.ts` — `generateApiKey()`, `hashApiKey()`, `validateApiKey(request)` (looks up `keyHash`; rejects keys whose user no longer exists)
 - `lib/auth/passwordPolicy.ts` — pure `validatePassword`, `passwordChecks` (live checklist in `components/users/PasswordChecklist.tsx`), `validateUsername`
 - `lib/utils/url.ts` — `isHttpUrl`; account `institutionUrl` must be http or https

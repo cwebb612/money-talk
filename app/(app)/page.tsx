@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSessionUser } from "../../lib/auth/currentUser";
+import { requirePageUser } from "../../lib/auth/currentUser";
 import connect from "../../lib/db/mongodb";
 import Account from "../../lib/db/models/account";
 import HistoryEntry from "../../lib/db/models/historyEntry";
@@ -60,7 +60,7 @@ async function getDashboardData() {
 }
 
 export default async function DashboardPage() {
-  if (!(await getSessionUser())) return null;
+  await requirePageUser();
 
   const { accounts, historyEntries, lastUpdated, notes, goals } = await getDashboardData();
 

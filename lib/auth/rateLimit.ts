@@ -1,45 +1,53 @@
 export interface RateLimiter {
-  isBlocked(key: string, now?: number): number;
-  recordFailure(key: string, now?: number): void;
+  retryAfter(key: string, now?: number): number;
+  recordAttempt(key: string, now?: number): void;
+  undoAttempt(key: string): void;
   reset(key: string): void;
 }
 
-interface Bucket {
-  failures: number[];
-}
-
-export function createRateLimiter(maxFailures: number, windowMs: number, maxKeys = 10_000): RateLimiter {
-  const buckets = new Map<string, Bucket>();
+export function createRateLimiter(maxAttempts: number, windowMs: number, maxKeys = 10_000): RateLimiter {
+  const attempts = new Map<string, number[]>();
 
   function recent(key: string, now: number): number[] {
-    const bucket = buckets.get(key);
-    if (!bucket) return [];
-    bucket.failures = bucket.failures.filter((time) => now - time < windowMs);
-    if (bucket.failures.length === 0) buckets.delete(key);
-    return bucket.failures;
+    const times = (attempts.get(key) ?? []).filter((time) => now - time < windowMs);
+    if (times.length > 0) attempts.set(key, times);
+    else attempts.delete(key);
+    return times;
+  }
+
+  function makeRoom(now: number): void {
+    for (const key of attempts.keys()) recent(key, now);
+    if (attempts.size < maxKeys) return;
+    let quietest: string | undefined;
+    for (const [key, times] of attempts) {
+      if (quietest === undefined || times.length < attempts.get(quietest)!.length) quietest = key;
+    }
+    if (quietest !== undefined) attempts.delete(quietest);
   }
 
   return {
-    isBlocked(key, now = Date.now()) {
-      const failures = recent(key, now);
-      if (failures.length < maxFailures) return 0;
-      return Math.max(1, Math.ceil((failures[0] + windowMs - now) / 1000));
+    retryAfter(key, now = Date.now()) {
+      const times = recent(key, now);
+      if (times.length < maxAttempts) return 0;
+      return Math.max(1, Math.ceil((times[0] + windowMs - now) / 1000));
     },
-    recordFailure(key, now = Date.now()) {
-      if (!buckets.has(key) && buckets.size >= maxKeys) {
-        const oldest = buckets.keys().next().value;
-        if (oldest !== undefined) buckets.delete(oldest);
-      }
-      const bucket = buckets.get(key) ?? { failures: [] };
-      bucket.failures.push(now);
-      buckets.set(key, bucket);
+    recordAttempt(key, now = Date.now()) {
+      if (!attempts.has(key) && attempts.size >= maxKeys) makeRoom(now);
+      attempts.set(key, [...recent(key, now), now]);
+    },
+    undoAttempt(key) {
+      const times = attempts.get(key);
+      if (!times) return;
+      times.pop();
+      if (times.length === 0) attempts.delete(key);
     },
     reset(key) {
-      buckets.delete(key);
+      attempts.delete(key);
     },
   };
 }
 
-export function clientIp(headers: Headers): string {
-  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || "unknown";
+export function clientIp(headers: Headers): string | null {
+  const forwarded = headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
+  return forwarded?.at(-1) ?? headers.get("x-real-ip")?.trim() ?? null;
 }

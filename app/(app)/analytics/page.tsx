@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import connect from "../../../lib/db/mongodb";
+import { requirePageUser } from "../../../lib/auth/currentUser";
 import Account from "../../../lib/db/models/account";
 import HistoryEntry from "../../../lib/db/models/historyEntry";
 import TrendsCard from "../../../components/analytics/TrendsCard";
@@ -41,6 +42,7 @@ async function getAnalyticsData() {
 }
 
 export default async function AnalyticsPage() {
+  await requirePageUser();
   const { chartData, accountData, assetLiabilitySeries, totals } = await getAnalyticsData();
 
   return (

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 import connect from "../db/mongodb";
 import User, { UserRole } from "../db/models/user";
@@ -29,6 +30,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     role: user.role ?? "member",
     sessionVersion: user.sessionVersion ?? 0,
   };
+}
+
+export async function requirePageUser(): Promise<SessionUser> {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  return user;
 }
 
 export async function getSessionUserId(): Promise<string | null> {
