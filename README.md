@@ -63,17 +63,17 @@ Copy `.env.example` to `.env`.
 | `MONGO_USERNAME` | MongoDB root username — created on first run |
 | `MONGO_PASSWORD` | MongoDB root password — created on first run |
 | `MONGO_DB_NAME` | Database name |
-| `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below |
+| `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below. The app does not start without a real value |
 | `APP_USERNAME` | App login username |
-| `APP_PASSWORD` | Login password — bcrypt-hashed on first startup, never stored plain |
+| `APP_PASSWORD` | First admin password — must meet the password policy (see **Users**); bcrypt-hashed, never stored plain |
 
 ```env
 MONGO_USERNAME=admin
-MONGO_PASSWORD=changeme
+MONGO_PASSWORD=a-long-random-db-password
 MONGO_DB_NAME=moneytalk
-JWT_SECRET=change-this-to-a-long-random-string-min-32-chars
+JWT_SECRET=<output of: openssl rand -base64 48>
 APP_USERNAME=admin
-APP_PASSWORD=changeme
+APP_PASSWORD=Pick-A-Strong-Passw0rd
 ```
 
 ### `.env` — external MongoDB setup
@@ -84,16 +84,16 @@ Copy `.env.example.no-mongo` to `.env`.
 |---|---|
 | `MONGO_URL` | Full connection string — `mongodb://USERNAME:PASSWORD@HOST:PORT` |
 | `MONGO_DB_NAME` | Database name — used as both target database and auth source |
-| `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below |
+| `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below. The app does not start without a real value |
 | `APP_USERNAME` | App login username |
-| `APP_PASSWORD` | Login password — bcrypt-hashed on first startup, never stored plain |
+| `APP_PASSWORD` | First admin password — must meet the password policy (see **Users**); bcrypt-hashed, never stored plain |
 
 ```env
 MONGO_URL=mongodb://USERNAME:PASSWORD@HOST:PORT
 MONGO_DB_NAME=moneytalk
-JWT_SECRET=change-this-to-a-long-random-string-min-32-chars
+JWT_SECRET=<output of: openssl rand -base64 48>
 APP_USERNAME=admin
-APP_PASSWORD=changeme
+APP_PASSWORD=Pick-A-Strong-Passw0rd
 ```
 
 ### Generating a JWT_SECRET
@@ -197,9 +197,26 @@ Click the pencil on any entry to open its edit drawer. From there you can update
 
 ### Users
 
-All users are admins. Manage users from the settings menu (top-right corner) → **Users**. The first user is created automatically on startup from `APP_USERNAME` / `APP_PASSWORD`. Additional users can be created from within the app.
+There are two roles:
 
-To reset a password, update `APP_PASSWORD` in your `.env` and delete the user document from the `users` MongoDB collection, then restart — the user will be re-seeded.
+- **Admin** — adds, edits and deletes users, resets passwords and changes roles. The household always keeps at least one admin: the last admin can't be deleted or demoted.
+- **Member** — uses the whole app and changes only their own username and password.
+
+Manage users from the settings menu (top-right corner) → **Users**. On startup, if no admin exists, the app creates the first admin from `APP_USERNAME` / `APP_PASSWORD`.
+
+**Password policy** (for every new or changed password): at least 12 characters, 3 of the 4 types (lowercase, uppercase, number, symbol), not a common or patterned password, and not containing the username. Existing passwords keep working until they change.
+
+To change your own password, you must enter your current password. A password change or a role change signs that user out on every device.
+
+Sign-in locks for 15 minutes after 10 failed attempts for one username, or 30 failed attempts from one IP address.
+
+**Locked out of every admin account?** Delete the admin user documents from the `users` MongoDB collection and restart. The app then creates a new admin from `APP_USERNAME` / `APP_PASSWORD`.
+
+### Security notes for self-hosting
+
+- Put the app behind a reverse proxy with HTTPS (Caddy, Traefik, nginx). The session cookie gets the `Secure` flag when the request arrives over HTTPS (the proxy must send `X-Forwarded-Proto`). Set `COOKIE_SECURE=true` to force it.
+- Do not publish the MongoDB port. The bundled `docker-compose.yml` keeps MongoDB on the internal Docker network.
+- The container runs as the non-root `node` user.
 
 ---
 
@@ -232,7 +249,7 @@ curl -H "X-API-Key: mt_your_key_here" http://localhost:3033/api/v1/accounts
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/keys` | List API keys (prefix and metadata only — full key is never re-shown) |
+| `GET` | `/api/keys` | List API keys (prefix and metadata only). Keys are stored as SHA-256 hashes, so the full key is shown only once, at creation |
 | `POST` | `/api/keys` | Create a key. Body: `{ "name": "label" }`. Full key returned once. |
 | `DELETE` | `/api/keys/:id` | Revoke a key immediately |
 

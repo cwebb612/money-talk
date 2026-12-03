@@ -29,28 +29,20 @@
  *               $ref: '#/components/schemas/Error'
  */
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../../lib/auth/session";
+import { getSessionUserId } from "../../../../lib/auth/currentUser";
 import connect from "../../../../lib/db/mongodb";
 import ApiKey from "../../../../lib/db/models/apiKey";
 import { Types } from "mongoose";
-
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
 
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await connect();
 
   const result = await ApiKey.deleteOne({

@@ -1,28 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../../lib/auth/session";
+import { getSessionUserId } from "../../../../lib/auth/currentUser";
 import YahooFinance from "yahoo-finance2";
 
 const yf = new YahooFinance();
-
-async function isAuthenticated(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return false;
-  const payload = await verifyToken(token);
-  return !!payload?.userId;
-}
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ ticker: string }> }
 ) {
-  if (!(await isAuthenticated())) {
+  if (!(await getSessionUserId())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { ticker } = await params;
   const upper = ticker.toUpperCase();
+  if (!/^[A-Z0-9.^=-]{1,15}$/.test(upper)) {
+    return NextResponse.json({ error: "Ticker not found" }, { status: 404 });
+  }
 
   if (upper === "CASH") {
     return NextResponse.json({ ticker: "CASH", price: 1 });

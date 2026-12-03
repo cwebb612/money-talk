@@ -47,7 +47,7 @@ export function toGoalDTO(goal: GoalDoc): GoalDTO {
 }
 
 export async function findGoals(filter: { dashboardOnly?: boolean } = {}): Promise<GoalDTO[]> {
-  const query = filter.dashboardOnly ? { status: "active", showOnDashboard: true } : {};
+  const query = filter.dashboardOnly ? { status: "active" as const, showOnDashboard: true } : {};
   const goals = await Goal.find(query).lean<GoalDoc[]>();
   return sortGoals(goals.map(toGoalDTO));
 }

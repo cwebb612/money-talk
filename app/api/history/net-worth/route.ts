@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../../lib/auth/session";
+import { getSessionUserId } from "../../../../lib/auth/currentUser";
 import connect from "../../../../lib/db/mongodb";
 import HistoryEntry from "../../../../lib/db/models/historyEntry";
 import Account from "../../../../lib/db/models/account";
 import { buildNetWorthSeries } from "../../../../lib/utils/netWorth";
 
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  const payload = token ? await verifyToken(token) : null;
-  if (!payload?.userId) {
+  if (!(await getSessionUserId())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

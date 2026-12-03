@@ -34,7 +34,7 @@ export default function LoginPage() {
     if (res.ok) {
       router.push("/");
     } else {
-      setError("Invalid username or password");
+      setError(res.status === 429 ? "Too many failed attempts. Wait 15 minutes, then try again." : "Invalid username or password");
     }
   }
 

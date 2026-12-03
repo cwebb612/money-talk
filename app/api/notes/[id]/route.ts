@@ -1,26 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { Types } from "mongoose";
-import { verifyToken } from "../../../../lib/auth/session";
+import { getSessionUserId } from "../../../../lib/auth/currentUser";
 import connect from "../../../../lib/db/mongodb";
 import Note from "../../../../lib/db/models/note";
 import { accountExists, findNoteById } from "../../../../lib/db/noteQueries";
 import { validateNoteBody } from "../../../../lib/utils/notes";
 import { isDateString } from "../../../../lib/utils/filters";
 
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
@@ -56,7 +47,7 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;

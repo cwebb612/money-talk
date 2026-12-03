@@ -57,23 +57,14 @@
  *               $ref: '#/components/schemas/Error'
  */
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../lib/auth/session";
+import { getSessionUserId } from "../../../lib/auth/currentUser";
 import connect from "../../../lib/db/mongodb";
 import ApiKey from "../../../lib/db/models/apiKey";
-import { generateApiKey, keyPrefix } from "../../../lib/auth/apiKey";
+import { generateApiKey, hashApiKey, keyPrefix } from "../../../lib/auth/apiKey";
 import { Types } from "mongoose";
 
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
-
 export async function GET() {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   await connect();
@@ -85,7 +76,6 @@ export async function GET() {
     keys.map((k) => ({
       _id: k._id.toString(),
       name: k.name,
-      key: k.key,
       prefix: k.prefix,
       createdAt: k.createdAt,
       lastUsedAt: k.lastUsedAt,
@@ -94,20 +84,21 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);
-  if (!body?.name?.trim()) {
-    return NextResponse.json({ error: "name is required" }, { status: 400 });
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!name || name.length > 100) {
+    return NextResponse.json({ error: "name is required (at most 100 characters)" }, { status: 400 });
   }
 
   await connect();
   const rawKey = generateApiKey();
   const apiKey = await ApiKey.create({
     userId: new Types.ObjectId(userId),
-    name: body.name.trim(),
-    key: rawKey,
+    name,
+    keyHash: hashApiKey(rawKey),
     prefix: keyPrefix(rawKey),
   });
 
@@ -115,7 +106,7 @@ export async function POST(request: NextRequest) {
     {
       _id: apiKey._id.toString(),
       name: apiKey.name,
-      key: apiKey.key,
+      key: rawKey,
       prefix: apiKey.prefix,
       createdAt: apiKey.createdAt,
       lastUsedAt: null,

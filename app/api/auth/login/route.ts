@@ -1,32 +1,55 @@
 import { NextRequest, NextResponse } from "next/server";
 import connect from "../../../../lib/db/mongodb";
-import User from "../../../../lib/db/models/user";
-import { comparePassword } from "../../../../lib/auth/password";
+import User, { USERNAME_COLLATION } from "../../../../lib/db/models/user";
+import { burnPasswordCompare, comparePassword } from "../../../../lib/auth/password";
+import { PASSWORD_MAX_BYTES } from "../../../../lib/auth/passwordPolicy";
 import { signToken, setSessionCookie } from "../../../../lib/auth/session";
+import { clientIp, createRateLimiter } from "../../../../lib/auth/rateLimit";
+
+const WINDOW_MS = 15 * 60 * 1000;
+const perUsername = createRateLimiter(10, WINDOW_MS);
+const perIp = createRateLimiter(30, WINDOW_MS);
+
+function invalid(): NextResponse {
+  return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+}
+
+function tooMany(retryAfter: number): NextResponse {
+  return NextResponse.json(
+    { error: "Too many failed sign-in attempts. Try again later." },
+    { status: 429, headers: { "Retry-After": String(retryAfter) } }
+  );
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
 
-  if (!body?.username || !body?.password) {
-    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+  if (!username || !password || username.length > 64 || password.length > PASSWORD_MAX_BYTES * 4) {
+    return invalid();
   }
+
+  const ipKey = clientIp(request.headers);
+  const userKey = username.toLowerCase();
+  const retryAfter = Math.max(perIp.isBlocked(ipKey), perUsername.isBlocked(userKey));
+  if (retryAfter > 0) return tooMany(retryAfter);
 
   await connect();
-  const user = await User.findOne({ username: { $regex: new RegExp(`^${body.username}$`, "i") } });
+  const user = await User.findOne({ username }).collation(USERNAME_COLLATION);
 
-  if (!user) {
-    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+  const valid = user ? await comparePassword(password, user.passwordHash) : (await burnPasswordCompare(password), false);
+  if (!user || !valid) {
+    perIp.recordFailure(ipKey);
+    perUsername.recordFailure(userKey);
+    return invalid();
   }
 
-  const valid = await comparePassword(body.password, user.passwordHash);
-  if (!valid) {
-    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-  }
-
+  perUsername.reset(userKey);
   await User.updateOne({ _id: user._id }, { lastLoginAt: new Date() });
 
-  const token = await signToken({ userId: user._id.toString(), username: user.username });
+  const token = await signToken({ userId: user._id.toString(), sv: user.sessionVersion ?? 0 });
   const response = NextResponse.json({ ok: true });
-  setSessionCookie(response, token);
+  setSessionCookie(response, token, request);
   return response;
 }

@@ -1,61 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../lib/auth/session";
+import { forbidden, getSessionUser, unauthorized } from "../../../lib/auth/currentUser";
 import connect from "../../../lib/db/mongodb";
 import User from "../../../lib/db/models/user";
 import { hashPassword } from "../../../lib/auth/password";
-
-async function getCurrentUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
+import { validatePassword, validateUsername } from "../../../lib/auth/passwordPolicy";
+import { isUserRole, toUserDTO, usernameTaken } from "../../../lib/db/userQueries";
 
 export async function GET() {
-  const currentUserId = await getCurrentUserId();
-  if (!currentUserId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const current = await getSessionUser();
+  if (!current) return unauthorized();
 
-  await connect();
   const users = await User.find().sort({ createdAt: 1 }).lean();
 
   return NextResponse.json({
-    currentUserId,
-    users: users.map((u) => ({
-      _id: u._id.toString(),
-      username: u.username,
-      createdAt: u.createdAt,
-      lastLoginAt: u.lastLoginAt ?? null,
-    })),
+    currentUserId: current.id,
+    currentUserRole: current.role,
+    users: users.map(toUserDTO),
   });
 }
 
 export async function POST(request: NextRequest) {
-  const currentUserId = await getCurrentUserId();
-  if (!currentUserId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const current = await getSessionUser();
+  if (!current) return unauthorized();
+  if (current.role !== "admin") return forbidden();
 
   const body = await request.json().catch(() => null);
-  if (!body?.username?.trim() || !body?.password) {
-    return NextResponse.json({ error: "username and password are required" }, { status: 400 });
-  }
+  const usernameError = validateUsername(body?.username);
+  if (usernameError) return NextResponse.json({ error: usernameError }, { status: 400 });
+
+  const username = (body.username as string).trim();
+  const passwordError = validatePassword(body.password, username);
+  if (passwordError) return NextResponse.json({ error: passwordError }, { status: 400 });
+
+  const role = body.role ?? "member";
+  if (!isUserRole(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
 
   await connect();
-  const existing = await User.findOne({ username: { $regex: new RegExp(`^${body.username.trim()}$`, "i") } });
-  if (existing) {
+  if (await usernameTaken(username)) {
     return NextResponse.json({ error: "Username already taken" }, { status: 409 });
   }
 
   const passwordHash = await hashPassword(body.password);
-  const user = await User.create({ username: body.username.trim(), passwordHash });
+  const user = await User.create({ username, passwordHash, role, passwordChangedAt: new Date() });
 
-  return NextResponse.json(
-    {
-      _id: user._id.toString(),
-      username: user.username,
-      createdAt: user.createdAt,
-      lastLoginAt: null,
-    },
-    { status: 201 }
-  );
+  return NextResponse.json(toUserDTO(user), { status: 201 });
 }

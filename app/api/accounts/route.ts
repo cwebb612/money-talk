@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../lib/auth/session";
+import { getSessionUserId } from "../../../lib/auth/currentUser";
 import connect from "../../../lib/db/mongodb";
 import Account from "../../../lib/db/models/account";
 import HistoryEntry from "../../../lib/db/models/historyEntry";
 import { calculateAccountValue } from "../../../lib/utils/money";
-
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
+import { institutionUrlError } from "../../../lib/utils/url";
 
 export async function GET() {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   await connect();
@@ -27,13 +19,20 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);
   if (!body?.name || !body?.type) {
     return NextResponse.json({ error: "name and type are required" }, { status: 400 });
   }
+
+  if (typeof body.name !== "string" || body.name.trim().length === 0 || body.name.length > 200) {
+    return NextResponse.json({ error: "name must be 1 to 200 characters" }, { status: 400 });
+  }
+
+  const urlError = institutionUrlError(body.institutionUrl);
+  if (urlError) return NextResponse.json({ error: urlError }, { status: 400 });
 
   const validTypes = ["cash", "investment", "liability"];
   if (!validTypes.includes(body.type)) {
