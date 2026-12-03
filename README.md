@@ -204,7 +204,7 @@ There are two roles:
 
 Manage users from the settings menu (top-right corner) → **Users**. On startup, if no admin exists, the app creates the first admin from `APP_USERNAME` / `APP_PASSWORD`.
 
-**Password policy** (for every new or changed password): at least 12 characters, 3 of the 4 types (lowercase, uppercase, number, symbol), not a common or patterned password, and not containing the username. Existing passwords keep working until they change.
+**Password policy** (for every new or changed password): at least 10 characters, 3 of the 4 types (lowercase, uppercase, number, symbol), not a common or patterned password, and not containing the username. Existing passwords keep working until they change.
 
 To change your own password, you must enter your current password. A password change or a role change signs that user out on every device.
 

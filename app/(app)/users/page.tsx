@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import { PageContainer } from "../../../components/ui/DashboardGrid";
 import FormError from "../../../components/ui/FormError";
 import Field from "../../../components/ui/Field";
@@ -112,6 +113,8 @@ export default function UsersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<UserDraft>(EMPTY_DRAFT);
 
+  const [deleting, setDeleting] = useState<User | null>(null);
+
   useEffect(() => {
     fetch("/api/users")
       .then((res) => (res.ok ? res.json() : null))
@@ -185,16 +188,13 @@ export default function UsersPage() {
     cancelEdit();
   }
 
-  async function handleDelete(id: string, username: string) {
-    if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
-    setNotice(null);
-    const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setUsers((prev) => prev.filter((u) => u._id !== id));
-    } else {
+  async function deleteUser(user: User) {
+    const res = await fetch(`/api/users/${user._id}`, { method: "DELETE" });
+    if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Failed to delete user.");
+      throw new Error(data.error ?? "Failed to delete user.");
     }
+    setUsers((prev) => prev.filter((u) => u._id !== user._id));
   }
 
   return (
@@ -299,7 +299,10 @@ export default function UsersPage() {
                           <Button
                             variant="dangerOutline"
                             size="sm"
-                            onClick={() => handleDelete(user._id, user.username)}
+                            onClick={() => {
+                              setNotice(null);
+                              setDeleting(user);
+                            }}
                             disabled={isSelf}
                             title={isSelf ? "Cannot delete your own account" : undefined}
                           >
@@ -315,6 +318,16 @@ export default function UsersPage() {
           </Card>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete user?"
+        message={`Delete "${deleting?.username}"? Their API keys are revoked too. This cannot be undone.`}
+        confirmLabel="Delete User"
+        busyLabel="Deleting…"
+        onConfirm={() => deleteUser(deleting!)}
+        onClose={() => setDeleting(null)}
+      />
     </PageContainer>
   );
 }

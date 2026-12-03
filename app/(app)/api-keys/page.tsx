@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import { PageContainer } from "../../../components/ui/DashboardGrid";
 import FormError from "../../../components/ui/FormError";
 import Field from "../../../components/ui/Field";
@@ -32,6 +33,7 @@ export default function ApiKeysPage() {
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<ApiKey | null>(null);
 
   useEffect(() => {
     fetch("/api/keys")
@@ -65,11 +67,10 @@ export default function ApiKeysPage() {
     ]);
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Revoke this API key? Any app using it will lose access immediately.")) return;
-    const res = await fetch(`/api/keys/${id}`, { method: "DELETE" });
-    if (res.ok) setKeys((prev) => prev.filter((k) => k._id !== id));
-    else setError("Failed to revoke key.");
+  async function revokeKey(key: ApiKey) {
+    const res = await fetch(`/api/keys/${key._id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("Failed to revoke key.");
+    setKeys((prev) => prev.filter((k) => k._id !== key._id));
   }
 
   async function handleCopy() {
@@ -178,7 +179,7 @@ export default function ApiKeysPage() {
                       <Button
                         variant="dangerOutline"
                         size="sm"
-                        onClick={() => handleDelete(key._id)}
+                        onClick={() => setRevoking(key)}
                       >
                         Revoke
                       </Button>
@@ -190,6 +191,16 @@ export default function ApiKeysPage() {
           </Card>
         )}
       </div>
+
+      <ConfirmDialog
+        open={revoking !== null}
+        title="Revoke API key?"
+        message={`Revoke "${revoking?.name}"? Any app that uses this key loses access immediately.`}
+        confirmLabel="Revoke Key"
+        busyLabel="Revoking…"
+        onConfirm={() => revokeKey(revoking!)}
+        onClose={() => setRevoking(null)}
+      />
     </PageContainer>
   );
 }

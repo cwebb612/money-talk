@@ -6,8 +6,16 @@ describe("validatePassword", () => {
     expect(validatePassword("purple tiger 42 jumps", "alex")).toBeNull();
   });
 
+  it("accepts a password of exactly 10 characters", () => {
+    expect(validatePassword("Maple-42go", "alex")).toBeNull();
+  });
+
+  it("rejects a password of 9 characters", () => {
+    expect(validatePassword("Maple-42g", "alex")).toMatch(/10 characters/);
+  });
+
   it("rejects a short password", () => {
-    expect(validatePassword("Ab1!xyz", "alex")).toMatch(/12 characters/);
+    expect(validatePassword("Ab1!xyz", "alex")).toMatch(/10 characters/);
   });
 
   it("rejects a password with too few character types", () => {
