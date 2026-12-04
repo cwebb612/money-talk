@@ -9,6 +9,7 @@ import { ACCOUNT_TYPE_LABELS } from "./accountTypes";
 import { AccountType } from "../../lib/db/models/account";
 import { formatUSD } from "../../lib/utils/money";
 import { NoteDTO } from "../../lib/utils/notes";
+import { isHttpUrl } from "../../lib/utils/url";
 
 interface AccountDoc {
   _id: string;
@@ -42,7 +43,7 @@ export default function AccountDetail({ account, lastUpdated, chartData, notes, 
         <div className="flex flex-col items-end gap-1 ml-auto">
           <p className="text-2xl font-semibold tracking-tight tabular-nums text-accent">{formatUSD(account.currentValue)}</p>
           <LastUpdated date={lastUpdated} />
-          {account.institutionUrl && (
+          {isHttpUrl(account.institutionUrl) && (
             <ExternalLink href={account.institutionUrl} className="mt-1 text-sm">
               Go To Account
             </ExternalLink>

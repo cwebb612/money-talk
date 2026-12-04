@@ -71,8 +71,8 @@ export default function HoldingsEditor({ holdings, onChange }: HoldingsEditorPro
           <Input
             placeholder="Ticker or CASH"
             value={holding.ticker}
-            onChange={(e) => updateRow(i, "ticker", e.target.value.toUpperCase())}
-            onBlur={(e) => fetchPrice(i, e.target.value.toUpperCase())}
+            onChange={(e) => updateRow(i, "ticker", e.target.value.trim().toUpperCase())}
+            onBlur={(e) => fetchPrice(i, e.target.value.trim().toUpperCase())}
           />
           <Input
             type="text"

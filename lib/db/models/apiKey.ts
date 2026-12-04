@@ -3,7 +3,7 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 export interface IApiKey extends Document {
   userId: Types.ObjectId;
   name: string;
-  key: string;
+  keyHash: string;
   prefix: string;
   createdAt: Date;
   lastUsedAt: Date | null;
@@ -13,7 +13,7 @@ const apiKeySchema = new Schema<IApiKey>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true },
-    key: { type: String, required: true, unique: true },
+    keyHash: { type: String, required: true, unique: true, sparse: true },
     prefix: { type: String, required: true },
     lastUsedAt: { type: Date, default: null },
   },

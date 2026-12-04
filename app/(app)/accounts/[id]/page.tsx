@@ -10,6 +10,7 @@ import AccountReconcileCard from "../../../../components/accounts/AccountReconci
 import AccountNotesCard from "../../../../components/notes/AccountNotesCard";
 import { PageContainer, DashboardGrid, GridModule } from "../../../../components/ui/DashboardGrid";
 import { BackLink } from "../../../../components/ui/PageHeader";
+import ConfirmDialog from "../../../../components/ui/ConfirmDialog";
 import { createNote } from "../../../../components/notes/noteApi";
 import { NoteDTO } from "../../../../lib/utils/notes";
 
@@ -34,6 +35,7 @@ export default function AccountDetailPage() {
 
   const [account, setAccount] = useState<AccountData | null>(null);
   const [chartData, setChartData] = useState<{ date: string; value: number }[]>([]);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [notes, setNotes] = useState<NoteDTO[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -129,8 +131,12 @@ export default function AccountDetailPage() {
   }
 
   async function handleDelete() {
-    if (!confirm("Delete this account? This cannot be undone.")) return;
-    await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+    setConfirmingDelete(true);
+  }
+
+  async function deleteAccount() {
+    const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error();
     router.push("/");
   }
 
@@ -165,6 +171,17 @@ export default function AccountDetailPage() {
           />
         </GridModule>
       </DashboardGrid>
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Delete account?"
+        message={`Delete "${account.name}" and all of its history? This cannot be undone.`}
+        confirmLabel="Delete Account"
+        busyLabel="Deleting…"
+        errorMessage="Could not delete the account. Try again."
+        onConfirm={deleteAccount}
+        onClose={() => setConfirmingDelete(false)}
+      />
     </PageContainer>
   );
 }

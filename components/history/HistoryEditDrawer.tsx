@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Drawer from "../ui/Drawer";
 import Popconfirm from "../ui/Popconfirm";
 import Button from "../ui/Button";
@@ -34,12 +34,16 @@ export default function HistoryEditDrawer({ entry, onClose, onChanged }: History
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!entry) return;
-    setValueStr(formatNumeric(entry.value));
-    setHoldings(entry.holdings);
-    setError("");
-  }, [entry]);
+  const [loadedEntry, setLoadedEntry] = useState<EditableHistoryEntry | null>(null);
+
+  if (entry !== loadedEntry) {
+    setLoadedEntry(entry);
+    if (entry) {
+      setValueStr(formatNumeric(entry.value));
+      setHoldings(entry.holdings);
+      setError("");
+    }
+  }
 
   if (!entry) return null;
 

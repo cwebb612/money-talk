@@ -57,7 +57,8 @@ Uses `MONGO_USERNAME` / `MONGO_PASSWORD` to initialise MongoDB and build the con
 | `MONGO_DB_NAME` | Database name |
 | `JWT_SECRET` | Secret for signing JWT tokens (min 32 chars) |
 | `APP_USERNAME` | App login username |
-| `APP_PASSWORD` | Plain text password — bcrypt-hashed on first startup, never stored plain |
+| `APP_PASSWORD` | Plain text password — bcrypt-hashed on first startup, never stored plain; must meet the password policy |
+| `COOKIE_SECURE` | Optional. `true` or `false` forces the cookie `Secure` flag; default is on for HTTPS requests (`X-Forwarded-Proto`) |
 
 ### External MongoDB setup (`docker-compose.no-mongo.yml`)
 
@@ -86,20 +87,25 @@ Docker images can also be published manually via **Actions → Publish to Docker
 
 ### Auth flow
 
-- `proxy.ts` guards all `/(app)` routes. It reads the `token` httpOnly cookie and calls `verifyToken`. Unauthenticated requests redirect to `/login`.
+- `proxy.ts` guards all `/(app)` routes. It reads the `token` httpOnly cookie and calls `verifyToken` (a fast JWT check). Unauthenticated requests redirect to `/login`. For `/api/*` (except `/api/v1/*`) it blocks state-changing requests with `Sec-Fetch-Site` other than `same-origin`/`none` or with a non-JSON `Content-Type` (`lib/auth/csrf.ts`).
+- Route handlers and the `(app)` layout call `getSessionUser()` / `getSessionUserId()` from `lib/auth/currentUser.ts`. These load the user from the DB and compare the JWT `sv` claim with `User.sessionVersion`, so a deleted user, a password change or a role change ends old sessions. Use them for every new session-gated route; never read the cookie directly.
+- `instrumentation.ts` calls `checkStartupConfig` (`lib/startupChecks.ts`), which stops the server at startup when `JWT_SECRET` is missing, shorter than 32 characters, or the example value.
+- The login route rate-limits attempts in memory (`lib/auth/rateLimit.ts`): 10 per username and 30 per IP in 15 minutes. An attempt counts before the password check, so parallel requests can't pass the limit. The username limiter (`passwordAttempts()` in `lib/auth/passwordAttempts.ts`) is shared with the current-password check in `PUT /api/users/[id]`, and its key comes from `usernameKey` (NFKC + lowercase), so look-alike usernames share one limit. A successful login rehashes a password hash with a cost below 12. The IP is the right-most `X-Forwarded-For` address (the one the nearest proxy added).
+- Server pages that read the database call `requirePageUser()` themselves. The `(app)` layout check alone is not enough, because Next.js does not re-render a shared layout on client-side navigation.
+- Changes to a user (`PUT` / `DELETE /api/users/[id]`) run one at a time through `serializeUserChange`, so two requests can't remove the last admin together.
 - Auth API routes live at `app/api/auth/login` and `app/api/auth/logout`.
-- On first DB connection, `lib/db/seed.ts` checks if a user exists; if not, it creates one from `APP_USERNAME` + `APP_PASSWORD`.
+- On first DB connection, `lib/db/migrations.ts` runs idempotent security migrations (users without `role` become `admin`; plaintext API keys become SHA-256 `keyHash`). Then `lib/db/seed.ts` creates an admin from `APP_USERNAME` + `APP_PASSWORD` only if no admin exists and the password meets the policy.
 
 ### Data model
 
 Six MongoDB collections via Mongoose (`lib/db/models/`):
 
-- **users** — multi-user; username + bcrypt passwordHash + `lastLoginAt`. All users are admins. First user seeded from `APP_USERNAME`/`APP_PASSWORD` env vars; subsequent users created via the Users page.
+- **users** — multi-user; username + bcrypt passwordHash (cost 12) + `role` (`admin | member`) + `sessionVersion` + `passwordChangedAt` + `lastLoginAt`. Admins manage all users; members change only their own username and password (current password required). At least one admin must remain: the last admin can't be deleted or demoted. Usernames match case-insensitively (`USERNAME_COLLATION`). New passwords must pass `validatePassword` in `lib/auth/passwordPolicy.ts` (10+ characters, 3 of 4 character types, not common or patterned, not containing the username, max 72 bytes).
 - **accounts** — `type` enum: `cash | investment | liability`. Cash/liability have a `balance` field. Investment accounts have a `holdings[]` array of `{ticker, quantity, pricePerUnit}`. `currentValue` is derived and stored on every save. Shared across all users — no `userId` scoping.
 - **history** — time-series log (`HistoryEntry` model). The MongoDB collection is still named `activities`, so existing data stays in place. Never change that collection name without a data migration. One entry is written every time an account is created or reconciled (upserted per `{accountId, date}`). Used to build the net worth graph. Entries can also be edited or deleted directly via the history UI (`PATCH`/`DELETE /api/history/entry/[entryId]`); editing or deleting an account's most-recent entry resyncs `Account.balance`/`holdings`/`currentValue` via `lib/utils/historySync.ts`, and an account's last remaining entry can't be deleted. Shared across all users — no `userId` scoping.
 - **notes** — free-text notes: `body`, `date` (YYYY-MM-DD or `null`), optional `accountId`, `authorId`. A dated note shows as a marker on `NetWorthChart` (snapped to the last chart point on or before its date by `attachNotesToSeries` in `lib/utils/notes.ts`); an undated note shows only on `/notes`. Session-gated CRUD at `/api/notes` and `/api/notes/[id]`. Deleting an account unlinks its notes (`accountId` → `null`). Shared across all users — no `userId` scoping.
 - **goals** — financial goals: `title`, `notes`, `metric` (`netWorth | assets | investments | cash | liabilities | debtRatio | accounts` + `accountIds`; `debtRatio` is debt as a % of assets and allows only a fixed target), `direction` (`increase`, or `decrease` for debt — set by the server), `startValue`/`startDate` (snapshot at creation; reset when the metric or accounts change; a `contribution` goal can set a past `startDate` and its `startValue` comes from account history), `targetMode` (`fixed | growing | contribution | fire | coastFire`; `contribution` = "Add amount": target is `startValue` ± `targetAmount`), `targetAmount`, `targetGrowthRate` (yearly %; inflation for FIRE modes), optional `targetDate`, `fireInputs`, `status` (`active | achieved | archived`), `achievedAt`, `showOnDashboard`, `priority` (order), `template` (the suggestion key that created it). Session-gated CRUD at `/api/goals`, `/api/goals/[id]`, and `PUT /api/goals/order`. Deleting an account pulls it from `accountIds`. Shared across all users — no `userId` scoping.
-- **apikeys** — API key records: `name`, `key` (plaintext), `prefix` (first 11 chars for display), `lastUsedAt`. Scoped to `userId`.
+- **apikeys** — API key records: `name`, `keyHash` (SHA-256 of the key; the plaintext key is returned only once, by `POST /api/keys`), `prefix` (first 11 chars for display), `lastUsedAt`. Scoped to `userId`; deleted with their user.
 
 ### Net worth graph
 
@@ -119,7 +125,7 @@ The history page reads raw (non-aggregated) history entries instead, through sep
 - `app/api/openapi.json/` — serves the OpenAPI spec as JSON; consumed by the Scalar UI
 - `app/api/v1/` — public REST API, gated by `X-API-Key` header. `next.config.ts` keeps the old `/api/v1/accounts/:id/activity` path working (rewrite) and redirects `/activity` to `/history`
 - `app/api/keys/` — API key CRUD, gated by session cookie
-- `app/api/users/` — user CRUD, gated by session cookie; all authenticated users can manage all users
+- `app/api/users/` — user CRUD, gated by session cookie; create and delete are admin-only, `PUT` is admin or self
 
 ### DB connection
 
@@ -137,7 +143,7 @@ The history page reads raw (non-aggregated) history entries instead, through sep
 
 Use Tailwind classes for tokens. Use `style` only for values known at runtime (for example a goal color). Two shared utilities are in `globals.css`: `field-control` (inputs, selects) and `overlay-surface` (menus, tooltips). Put `tabular-nums` on money values only, because it makes hyphens wide in Inter.
 
-Use the shared components in `components/ui/` before you add markup: `Button` (`buttonClass` for links), `IconButton`, `TextButton`, `Card` / `CardHeader` / `CardTitle`, `CollapsibleCard`, `PageContainer` (`width`: `full`, `content`, `narrow`), `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `DatePicker` (styled calendar popover; use it instead of `type="date"`; date math in `lib/utils/calendar.ts`), `NumberField`, `SegmentedControl`, `Badge`, `FormError`, and the `useClickOutside` hook. `Drawer` and `Modal` are both built on `Overlay`. The app header is in `components/layout/`. On desktop, `MainNav` shows a label only for the current page or on hover or keyboard focus. Its hover state keeps labels to the right open while the pointer moves left, so links do not move away from the pointer; keep this behavior.
+Use the shared components in `components/ui/` before you add markup: `Button` (`buttonClass` for links), `IconButton`, `TextButton`, `Card` / `CardHeader` / `CardTitle`, `CollapsibleCard`, `PageContainer` (`width`: `full`, `content`, `narrow`), `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `DatePicker` (styled calendar popover; use it instead of `type="date"`; date math in `lib/utils/calendar.ts`), `NumberField`, `SegmentedControl`, `Badge`, `FormError`, and the `useClickOutside` hook. `Drawer` and `Modal` are both built on `Overlay`. `ConfirmDialog` (built on `Modal`) asks before a destructive action; it shows its `errorMessage` when `onConfirm` fails, or the text of a thrown `ConfirmActionError` (use it for server error text); never use the browser `confirm()`, `alert()` or `prompt()`. The app header is in `components/layout/`. On desktop, `MainNav` shows a label only for the current page or on hover or keyboard focus. Its hover state keeps labels to the right open while the pointer moves left, so links do not move away from the pointer; keep this behavior.
 
 Charts share `components/charts/`: `chartTheme.ts` (colors, axis and tooltip props), `AreaGradient`, `ChartEmpty`, and `BreakdownCard` (both pie charts).
 
@@ -154,6 +160,8 @@ Named breakpoints live in `app/globals.css` (`@theme`: `--breakpoint-phone` 30re
 - `lib/utils/historySync.ts` — `resyncAccountFromHistory(accountId)` recomputes an account's denormalized `balance`/`holdings`/`currentValue` from its latest remaining history entry; called after an entry edit or delete
 - `lib/utils/goals.ts` — pure goal logic: `metricValue`, `targetAt` (fixed, growing, FIRE, Coast FIRE targets over time), `goalProgress`, `buildMetricSeries`, `projectCompletion`, `requiredMonthly`, `suggestGoals`, `validateGoalFields`. FIRE math is in `lib/utils/fire.ts`
 - `lib/auth/session.ts` — `signToken`, `verifyToken`, `setSessionCookie`, `clearSessionCookie`
-- `lib/auth/password.ts` — `hashPassword`, `comparePassword` (bcryptjs, saltRounds: 10)
-- `lib/auth/apiKey.ts` — `generateApiKey()`, `hashApiKey()`, `validateApiKey(request)` (SHA256-based)
+- `lib/auth/password.ts` — `hashPassword`, `comparePassword`, `needsRehash`, `burnPasswordCompare` (equal timing for unknown usernames) (bcryptjs, saltRounds: 12)
+- `lib/auth/apiKey.ts` — `generateApiKey()`, `hashApiKey()`, `validateApiKey(request)` (looks up `keyHash`; rejects keys whose user no longer exists)
+- `lib/auth/passwordPolicy.ts` — pure `validatePassword`, `passwordChecks` (live checklist in `components/users/PasswordChecklist.tsx`), `validateUsername`
+- `lib/utils/url.ts` — `isHttpUrl`; account `institutionUrl` must be http or https
 - `lib/swagger.ts` — `getApiDocs()` builds the OpenAPI spec via `next-swagger-doc`; all paths are defined inline in the spec definition (not via JSDoc scanning); `app/api/_docs/routes.ts` is an empty placeholder that satisfies the required `apiFolder` parameter

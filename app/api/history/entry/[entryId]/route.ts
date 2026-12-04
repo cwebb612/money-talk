@@ -1,29 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { Types } from "mongoose";
-import { verifyToken } from "../../../../../lib/auth/session";
+import { getSessionUserId } from "../../../../../lib/auth/currentUser";
 import connect from "../../../../../lib/db/mongodb";
 import HistoryEntry from "../../../../../lib/db/models/historyEntry";
 import Account from "../../../../../lib/db/models/account";
 import { calculateAccountValue } from "../../../../../lib/utils/money";
 import { resyncAccountFromHistory } from "../../../../../lib/utils/historySync";
 
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ entryId: string }> }
 ) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { entryId } = await params;
+  if (!Types.ObjectId.isValid(entryId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await connect();
 
   const entry = await HistoryEntry.findById(entryId);
@@ -64,10 +56,11 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ entryId: string }> }
 ) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { entryId } = await params;
+  if (!Types.ObjectId.isValid(entryId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await connect();
 
   const entry = await HistoryEntry.findById(entryId);

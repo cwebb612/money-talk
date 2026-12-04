@@ -1,22 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
-import { cookies } from "next/headers";
-import { verifyToken } from "../../../lib/auth/session";
+import { getSessionUserId } from "../../../lib/auth/currentUser";
 import connect from "../../../lib/db/mongodb";
 import HistoryEntry from "../../../lib/db/models/historyEntry";
 import Account from "../../../lib/db/models/account";
 import { isDateString } from "../../../lib/utils/filters";
 
-async function getUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
-
 export async function GET(request: NextRequest) {
-  const userId = await getUserId();
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(request.url);

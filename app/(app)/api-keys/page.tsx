@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import { PageContainer } from "../../../components/ui/DashboardGrid";
 import FormError from "../../../components/ui/FormError";
 import Field from "../../../components/ui/Field";
@@ -15,7 +16,6 @@ import { formatTimestamp } from "../../../lib/utils/format";
 interface ApiKey {
   _id: string;
   name: string;
-  key: string;
   prefix: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -32,8 +32,8 @@ export default function ApiKeysPage() {
   const [newName, setNewName] = useState("");
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<ApiKey | null>(null);
 
   useEffect(() => {
     fetch("/api/keys")
@@ -62,16 +62,15 @@ export default function ApiKeysPage() {
     setNewName("");
     setCreating(false);
     setKeys((prev) => [
-      { _id: created._id, name: created.name, key: created.key, prefix: created.prefix, createdAt: created.createdAt, lastUsedAt: null },
+      { _id: created._id, name: created.name, prefix: created.prefix, createdAt: created.createdAt, lastUsedAt: null },
       ...prev,
     ]);
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Revoke this API key? Any app using it will lose access immediately.")) return;
-    const res = await fetch(`/api/keys/${id}`, { method: "DELETE" });
-    if (res.ok) setKeys((prev) => prev.filter((k) => k._id !== id));
-    else setError("Failed to revoke key.");
+  async function revokeKey(key: ApiKey) {
+    const res = await fetch(`/api/keys/${key._id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error();
+    setKeys((prev) => prev.filter((k) => k._id !== key._id));
   }
 
   async function handleCopy() {
@@ -79,12 +78,6 @@ export default function ApiKeysPage() {
     await navigator.clipboard.writeText(newKeyValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  }
-
-  async function handleCopyKey(id: string, key: string) {
-    await navigator.clipboard.writeText(key);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
   }
 
   return (
@@ -118,7 +111,8 @@ export default function ApiKeysPage() {
       <div className="flex flex-col gap-6">
         {newKeyValue && (
           <div role="status" className="rounded-lg border border-positive/40 bg-positive/10 p-5">
-            <p className="mb-2 text-sm font-medium text-positive">Key created.</p>
+            <p className="mb-1 text-sm font-medium text-positive">Key created.</p>
+            <p className="mb-3 text-sm text-muted">Copy this key now. You will not see it again.</p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 font-mono text-xs break-all">
                 {newKeyValue}
@@ -127,6 +121,9 @@ export default function ApiKeysPage() {
                 {copied ? "Copied!" : "Copy"}
               </Button>
             </div>
+            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setNewKeyValue(null)}>
+              I saved the key
+            </Button>
           </div>
         )}
 
@@ -179,13 +176,10 @@ export default function ApiKeysPage() {
                       <p>Last used {formatDate(key.lastUsedAt)}</p>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => handleCopyKey(key._id, key.key)}>
-                        {copiedId === key._id ? "Copied!" : "Copy"}
-                      </Button>
                       <Button
                         variant="dangerOutline"
                         size="sm"
-                        onClick={() => handleDelete(key._id)}
+                        onClick={() => setRevoking(key)}
                       >
                         Revoke
                       </Button>
@@ -197,6 +191,17 @@ export default function ApiKeysPage() {
           </Card>
         )}
       </div>
+
+      <ConfirmDialog
+        open={revoking !== null}
+        title="Revoke API key?"
+        message={`Revoke "${revoking?.name}"? Any app that uses this key loses access immediately.`}
+        confirmLabel="Revoke Key"
+        busyLabel="Revoking…"
+        errorMessage="Could not revoke the key. Try again."
+        onConfirm={() => revokeKey(revoking!)}
+        onClose={() => setRevoking(null)}
+      />
     </PageContainer>
   );
 }

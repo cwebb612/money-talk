@@ -9,6 +9,11 @@ import Field from "../../../components/ui/Field";
 import FormError from "../../../components/ui/FormError";
 import Input from "../../../components/ui/Input";
 
+function lockoutMessage(retryAfter: string | null): string {
+  const minutes = Math.max(1, Math.ceil(Number(retryAfter) / 60) || 15);
+  return `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -34,7 +39,7 @@ export default function LoginPage() {
     if (res.ok) {
       router.push("/");
     } else {
-      setError("Invalid username or password");
+      setError(res.status === 429 ? lockoutMessage(res.headers.get("Retry-After")) : "Invalid username or password");
     }
   }
 
@@ -43,7 +48,7 @@ export default function LoginPage() {
       <Brand />
       <Card className="w-full max-w-sm">
         <h1 className="mb-5 text-lg font-semibold tracking-tight">Sign in</h1>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Field label="Username" htmlFor="username">
             <Input id="username" name="username" type="text" autoComplete="username" required />
           </Field>

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { runSecurityMigrations } from "./migrations";
 import { seedUser } from "./seed";
 
 declare global {
@@ -19,8 +20,13 @@ async function connect(): Promise<typeof mongoose> {
   global._mongooseConnection = mongoose
     .connect(MONGO_URL, { dbName: MONGO_DB_NAME })
     .then(async (instance) => {
+      await runSecurityMigrations();
       await seedUser();
       return instance;
+    })
+    .catch((error) => {
+      global._mongooseConnection = undefined;
+      throw error;
     });
 
   return global._mongooseConnection;

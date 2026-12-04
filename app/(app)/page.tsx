@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { verifyToken } from "../../lib/auth/session";
+import { requirePageUser } from "../../lib/auth/currentUser";
 import connect from "../../lib/db/mongodb";
 import Account from "../../lib/db/models/account";
 import HistoryEntry from "../../lib/db/models/historyEntry";
@@ -61,11 +60,7 @@ async function getDashboardData() {
 }
 
 export default async function DashboardPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  const payload = token ? await verifyToken(token) : null;
-
-  if (!payload?.userId) return null;
+  await requirePageUser();
 
   const { accounts, historyEntries, lastUpdated, notes, goals } = await getDashboardData();
 

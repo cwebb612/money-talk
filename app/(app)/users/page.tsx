@@ -4,20 +4,40 @@ import { useEffect, useId, useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import ConfirmDialog, { ConfirmActionError } from "../../../components/ui/ConfirmDialog";
 import { PageContainer } from "../../../components/ui/DashboardGrid";
 import FormError from "../../../components/ui/FormError";
 import Field from "../../../components/ui/Field";
 import Input from "../../../components/ui/Input";
 import { ListCardRows } from "../../../components/ui/ListCard";
 import PageHeader from "../../../components/ui/PageHeader";
+import Select from "../../../components/ui/Select";
+import PasswordChecklist from "../../../components/users/PasswordChecklist";
 import { formatTimestamp } from "../../../lib/utils/format";
+
+type Role = "admin" | "member";
 
 interface User {
   _id: string;
   username: string;
+  role: Role;
   createdAt: string;
   lastLoginAt: string | null;
 }
+
+interface UserDraft {
+  username: string;
+  password: string;
+  currentPassword: string;
+  role: Role;
+}
+
+const EMPTY_DRAFT: UserDraft = { username: "", password: "", currentPassword: "", role: "member" };
+
+const ROLE_OPTIONS = [
+  { value: "member", label: "Member" },
+  { value: "admin", label: "Admin" },
+];
 
 function formatDate(iso: string | null): string {
   return iso ? formatTimestamp(iso) : "Never";
@@ -25,32 +45,56 @@ function formatDate(iso: string | null): string {
 
 interface UserFieldsProps {
   title: string;
-  username: string;
-  password: string;
+  draft: UserDraft;
   passwordLabel: string;
-  onUsernameChange: (value: string) => void;
-  onPasswordChange: (value: string) => void;
+  showRole: boolean;
+  askCurrentPassword: boolean;
+  onChange: (draft: UserDraft) => void;
 }
 
-function UserFields({ title, username, password, passwordLabel, onUsernameChange, onPasswordChange }: UserFieldsProps) {
+function UserFields({ title, draft, passwordLabel, showRole, askCurrentPassword, onChange }: UserFieldsProps) {
   const id = useId();
+  const set = (patch: Partial<UserDraft>) => onChange({ ...draft, ...patch });
   return (
     <>
       <p className="text-sm font-medium">{title}</p>
       <div className="grid grid-cols-1 tablet:grid-cols-2 gap-4">
         <Field label="Username" htmlFor={`${id}-username`}>
-          <Input id={`${id}-username`} autoFocus value={username} onChange={(e) => onUsernameChange(e.target.value)} />
+          <Input
+            id={`${id}-username`}
+            autoFocus
+            autoComplete="username"
+            value={draft.username}
+            onChange={(e) => set({ username: e.target.value })}
+          />
         </Field>
+        {showRole && (
+          <Field label="Role" htmlFor={`${id}-role`}>
+            <Select id={`${id}-role`} value={draft.role} options={ROLE_OPTIONS} onChange={(role) => set({ role: role as Role })} />
+          </Field>
+        )}
+        {askCurrentPassword && draft.password && (
+          <Field label="Current password" htmlFor={`${id}-current`}>
+            <Input
+              id={`${id}-current`}
+              type="password"
+              autoComplete="current-password"
+              value={draft.currentPassword}
+              onChange={(e) => set({ currentPassword: e.target.value })}
+            />
+          </Field>
+        )}
         <Field label={passwordLabel} htmlFor={`${id}-password`}>
           <Input
             id={`${id}-password`}
             type="password"
             autoComplete="new-password"
-            value={password}
-            onChange={(e) => onPasswordChange(e.target.value)}
+            value={draft.password}
+            onChange={(e) => set({ password: e.target.value })}
           />
         </Field>
       </div>
+      {draft.password && <PasswordChecklist password={draft.password} username={draft.username} />}
     </>
   );
 }
@@ -58,18 +102,18 @@ function UserFields({ title, username, password, passwordLabel, onUsernameChange
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Create form
   const [creating, setCreating] = useState(false);
-  const [newUsername, setNewUsername] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+  const [newDraft, setNewDraft] = useState<UserDraft>(EMPTY_DRAFT);
 
-  // Edit form
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editUsername, setEditUsername] = useState("");
-  const [editPassword, setEditPassword] = useState("");
+  const [editDraft, setEditDraft] = useState<UserDraft>(EMPTY_DRAFT);
+
+  const [deleting, setDeleting] = useState<User | null>(null);
 
   useEffect(() => {
     fetch("/api/users")
@@ -78,6 +122,7 @@ export default function UsersPage() {
         if (data) {
           setUsers(data.users);
           setCurrentUserId(data.currentUserId);
+          setIsAdmin(data.currentUserRole === "admin");
         }
         setLoading(false);
       });
@@ -86,79 +131,86 @@ export default function UsersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     const res = await fetch("/api/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: newUsername.trim(), password: newPassword }),
+      body: JSON.stringify({ username: newDraft.username.trim(), password: newDraft.password, role: newDraft.role }),
     });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const data = await res.json();
       setError(data.error ?? "Failed to create user.");
       return;
     }
-    const created = await res.json();
-    setUsers((prev) => [...prev, created]);
-    setNewUsername("");
-    setNewPassword("");
+    setUsers((prev) => [...prev, data]);
+    setNewDraft(EMPTY_DRAFT);
     setCreating(false);
   }
 
   function startEdit(user: User) {
     setEditingId(user._id);
-    setEditUsername(user.username);
-    setEditPassword("");
+    setEditDraft({ ...EMPTY_DRAFT, username: user.username, role: user.role });
     setError(null);
+    setNotice(null);
   }
 
   function cancelEdit() {
     setEditingId(null);
-    setEditUsername("");
-    setEditPassword("");
+    setEditDraft(EMPTY_DRAFT);
   }
 
-  async function handleUpdate(e: React.FormEvent, id: string) {
+  async function handleUpdate(e: React.FormEvent, user: User) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
+    const isSelf = user._id === currentUserId;
     const body: Record<string, string> = {};
-    if (editUsername.trim()) body.username = editUsername.trim();
-    if (editPassword) body.password = editPassword;
+    if (editDraft.username.trim()) body.username = editDraft.username.trim();
+    if (editDraft.password) {
+      body.password = editDraft.password;
+      if (isSelf) body.currentPassword = editDraft.currentPassword;
+    }
+    if (isAdmin && editDraft.role !== user.role) body.role = editDraft.role;
 
-    const res = await fetch(`/api/users/${id}`, {
+    const res = await fetch(`/api/users/${user._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const data = await res.json();
       setError(data.error ?? "Failed to update user.");
       return;
     }
-    const updated = await res.json();
-    setUsers((prev) => prev.map((u) => (u._id === id ? updated : u)));
+    setUsers((prev) => prev.map((u) => (u._id === user._id ? data : u)));
+    if (isSelf && data.role !== "admin") setIsAdmin(false);
+    if (editDraft.password && !isSelf) setNotice(`Password changed. ${data.username} is signed out on all devices.`);
     cancelEdit();
   }
 
-  async function handleDelete(id: string, username: string) {
-    if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
-    const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setUsers((prev) => prev.filter((u) => u._id !== id));
-    } else {
-      const data = await res.json();
-      setError(data.error ?? "Failed to delete user.");
+  async function deleteUser(user: User) {
+    const res = await fetch(`/api/users/${user._id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data.error) throw new ConfirmActionError(data.error);
+      throw new Error();
     }
+    setUsers((prev) => prev.filter((u) => u._id !== user._id));
   }
 
   return (
     <PageContainer width="narrow">
       <PageHeader
         title="Users"
+        description={isAdmin ? undefined : "Only an admin can add, remove or change other users."}
         actions={
+          isAdmin &&
           !creating && (
             <Button
               onClick={() => {
                 setCreating(true);
                 setError(null);
+                setNotice(null);
               }}
             >
               + New User
@@ -173,11 +225,11 @@ export default function UsersPage() {
             <form onSubmit={handleCreate} className="flex flex-col gap-4">
               <UserFields
                 title="New user"
-                username={newUsername}
-                password={newPassword}
+                draft={newDraft}
                 passwordLabel="Password"
-                onUsernameChange={setNewUsername}
-                onPasswordChange={setNewPassword}
+                showRole
+                askCurrentPassword={false}
+                onChange={setNewDraft}
               />
               <div className="flex gap-2">
                 <Button type="submit">Create</Button>
@@ -185,8 +237,7 @@ export default function UsersPage() {
                   variant="ghost"
                   onClick={() => {
                     setCreating(false);
-                    setNewUsername("");
-                    setNewPassword("");
+                    setNewDraft(EMPTY_DRAFT);
                   }}
                 >
                   Cancel
@@ -197,22 +248,29 @@ export default function UsersPage() {
         )}
 
         <FormError message={error} />
+        {notice && (
+          <p role="status" className="text-sm text-positive">
+            {notice}
+          </p>
+        )}
 
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (
           <Card padded={false}>
             <ListCardRows>
-              {users.map((user) =>
-                editingId === user._id ? (
-                  <form key={user._id} onSubmit={(e) => handleUpdate(e, user._id)} className="flex flex-col gap-4 py-4">
+              {users.map((user) => {
+                const isSelf = user._id === currentUserId;
+                const canEdit = isAdmin || isSelf;
+                return editingId === user._id ? (
+                  <form key={user._id} onSubmit={(e) => handleUpdate(e, user)} className="flex flex-col gap-4 py-4">
                     <UserFields
                       title={`Editing ${user.username}`}
-                      username={editUsername}
-                      password={editPassword}
+                      draft={editDraft}
                       passwordLabel="New password (leave blank to keep)"
-                      onUsernameChange={setEditUsername}
-                      onPasswordChange={setEditPassword}
+                      showRole={isAdmin}
+                      askCurrentPassword={isSelf}
+                      onChange={setEditDraft}
                     />
                     <div className="flex gap-2">
                       <Button type="submit">Save</Button>
@@ -226,33 +284,52 @@ export default function UsersPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 text-sm font-medium">
                         {user.username}
-                        {user._id === currentUserId && <Badge>You</Badge>}
+                        {user.role === "admin" && <Badge>Admin</Badge>}
+                        {isSelf && <Badge>You</Badge>}
                       </p>
                       <p className="mt-0.5 text-xs text-muted">
                         Joined {formatDate(user.createdAt)} · Last login {formatDate(user.lastLoginAt)}
                       </p>
                     </div>
-                    <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => startEdit(user)}>
-                        Edit
-                      </Button>
-                      <Button
-                        variant="dangerOutline"
-                        size="sm"
-                        onClick={() => handleDelete(user._id, user.username)}
-                        disabled={user._id === currentUserId}
-                        title={user._id === currentUserId ? "Cannot delete your own account" : undefined}
-                      >
-                        Delete
-                      </Button>
-                    </div>
+                    {canEdit && (
+                      <div className="flex gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => startEdit(user)}>
+                          Edit
+                        </Button>
+                        {isAdmin && (
+                          <Button
+                            variant="dangerOutline"
+                            size="sm"
+                            onClick={() => {
+                              setNotice(null);
+                              setDeleting(user);
+                            }}
+                            disabled={isSelf}
+                            title={isSelf ? "Cannot delete your own account" : undefined}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )
-              )}
+                );
+              })}
             </ListCardRows>
           </Card>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete user?"
+        message={`Delete "${deleting?.username}"? Their API keys are revoked too. This cannot be undone.`}
+        confirmLabel="Delete User"
+        busyLabel="Deleting…"
+        errorMessage="Could not delete the user. Try again."
+        onConfirm={() => deleteUser(deleting!)}
+        onClose={() => setDeleting(null)}
+      />
     </PageContainer>
   );
 }
