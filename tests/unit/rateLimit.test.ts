@@ -1,4 +1,4 @@
-import { clientIp, createRateLimiter } from "../../lib/auth/rateLimit";
+import { clientIp, createRateLimiter, usernameKey } from "../../lib/auth/rateLimit";
 
 describe("createRateLimiter", () => {
   it("blocks a key after the maximum number of attempts", () => {
@@ -54,5 +54,17 @@ describe("clientIp", () => {
   it("falls back to X-Real-IP, then to null", () => {
     expect(clientIp(new Headers({ "x-real-ip": "10.0.0.7" }))).toBe("10.0.0.7");
     expect(clientIp(new Headers())).toBeNull();
+  });
+});
+
+describe("usernameKey", () => {
+  it("gives look-alike usernames the same key as the plain username", () => {
+    expect(usernameKey("Admin")).toBe("admin");
+    expect(usernameKey("ａｄｍｉｎ")).toBe("admin");
+    expect(usernameKey("ⓐdmin")).toBe("admin");
+  });
+
+  it("keeps different usernames apart", () => {
+    expect(usernameKey("alex")).not.toBe(usernameKey("sam"));
   });
 });

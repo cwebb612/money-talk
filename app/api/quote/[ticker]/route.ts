@@ -13,8 +13,8 @@ export async function GET(
   }
 
   const { ticker } = await params;
-  const upper = ticker.toUpperCase();
-  if (!/^[A-Z0-9.^=-]{1,15}$/.test(upper)) {
+  const upper = ticker.trim().toUpperCase();
+  if (!/^[A-Z0-9.^=&-]{1,15}$/.test(upper)) {
     return NextResponse.json({ error: "Ticker not found" }, { status: 404 });
   }
 

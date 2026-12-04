@@ -14,6 +14,10 @@ export async function comparePassword(
   return bcrypt.compare(plain, hash);
 }
 
+export function needsRehash(hash: string): boolean {
+  return bcrypt.getRounds(hash) < SALT_ROUNDS;
+}
+
 export async function burnPasswordCompare(plain: string): Promise<void> {
   dummyHash ??= bcrypt.hash("money-talk-timing-guard", SALT_ROUNDS);
   await bcrypt.compare(plain, await dummyHash);

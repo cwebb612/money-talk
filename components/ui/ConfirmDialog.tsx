@@ -5,6 +5,8 @@ import Button from "./Button";
 import FormError from "./FormError";
 import Modal from "./Modal";
 
+export class ConfirmActionError extends Error {}
+
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -12,6 +14,7 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   busyLabel?: string;
   tone?: "danger" | "primary";
+  errorMessage?: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }
@@ -23,6 +26,7 @@ export default function ConfirmDialog({
   confirmLabel,
   busyLabel = "Working…",
   tone = "danger",
+  errorMessage = "Something went wrong. Try again.",
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -43,7 +47,7 @@ export default function ConfirmDialog({
       setBusy(false);
       onClose();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof ConfirmActionError && e.message ? e.message : errorMessage);
       setBusy(false);
     }
   }

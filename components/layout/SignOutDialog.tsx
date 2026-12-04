@@ -12,7 +12,7 @@ export default function SignOutDialog({ onClose }: SignOutDialogProps) {
 
   async function handleSignOut() {
     const res = await fetch("/api/auth/logout", { method: "POST" });
-    if (!res.ok) throw new Error("Could not sign out. Try again.");
+    if (!res.ok) throw new Error();
     router.push("/login");
   }
 
@@ -24,6 +24,7 @@ export default function SignOutDialog({ onClose }: SignOutDialogProps) {
       confirmLabel="Sign Out"
       busyLabel="Signing out…"
       tone="primary"
+      errorMessage="Could not sign out. Try again."
       onConfirm={handleSignOut}
       onClose={onClose}
     />

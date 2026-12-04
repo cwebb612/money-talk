@@ -51,3 +51,7 @@ export function clientIp(headers: Headers): string | null {
   const forwarded = headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
   return forwarded?.at(-1) ?? headers.get("x-real-ip")?.trim() ?? null;
 }
+
+export function usernameKey(username: string): string {
+  return username.normalize("NFKC").toLowerCase();
+}

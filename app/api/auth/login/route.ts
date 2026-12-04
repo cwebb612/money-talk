@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import connect from "../../../../lib/db/mongodb";
 import User, { USERNAME_COLLATION } from "../../../../lib/db/models/user";
-import { burnPasswordCompare, comparePassword } from "../../../../lib/auth/password";
+import { burnPasswordCompare, comparePassword, hashPassword, needsRehash } from "../../../../lib/auth/password";
 import { signToken, setSessionCookie } from "../../../../lib/auth/session";
-import { clientIp, createRateLimiter } from "../../../../lib/auth/rateLimit";
+import { clientIp, createRateLimiter, usernameKey } from "../../../../lib/auth/rateLimit";
+import { passwordAttempts } from "../../../../lib/auth/passwordAttempts";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_USERNAME_LENGTH = 64;
 const MAX_PASSWORD_LENGTH = 256;
-const perUsername = createRateLimiter(10, WINDOW_MS);
 const perIp = createRateLimiter(30, WINDOW_MS);
 
 function invalid(): NextResponse {
@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
   }
 
   const ipKey = clientIp(request.headers);
-  const userKey = username.toLowerCase();
+  const userKey = usernameKey(username);
+  const perUsername = passwordAttempts();
   const retryAfter = Math.max(ipKey ? perIp.retryAfter(ipKey) : 0, perUsername.retryAfter(userKey));
   if (retryAfter > 0) return tooMany(retryAfter);
 
@@ -52,7 +53,9 @@ export async function POST(request: NextRequest) {
 
   if (ipKey) perIp.undoAttempt(ipKey);
   perUsername.reset(userKey);
-  await User.updateOne({ _id: user._id }, { lastLoginAt: new Date() });
+  const update: { lastLoginAt: Date; passwordHash?: string } = { lastLoginAt: new Date() };
+  if (needsRehash(user.passwordHash)) update.passwordHash = await hashPassword(password);
+  await User.updateOne({ _id: user._id }, update);
 
   const token = await signToken({ userId: user._id.toString(), sv: user.sessionVersion ?? 0 });
   const response = NextResponse.json({ ok: true });

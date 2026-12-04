@@ -7,6 +7,8 @@ import ApiKey from "../../../../lib/db/models/apiKey";
 import { comparePassword, hashPassword } from "../../../../lib/auth/password";
 import { validatePassword, validateUsername } from "../../../../lib/auth/passwordPolicy";
 import { setSessionCookie, signToken } from "../../../../lib/auth/session";
+import { usernameKey } from "../../../../lib/auth/rateLimit";
+import { passwordAttempts } from "../../../../lib/auth/passwordAttempts";
 import {
   isUserRole,
   otherAdminCount,
@@ -55,6 +57,7 @@ async function updateUser(request: NextRequest, id: string, body: Record<string,
   await connect();
   const user = await User.findById(id);
   if (!user) return notFound();
+  const storedUsername = user.username;
 
   const newUsername = typeof body.username === "string" ? body.username.trim() : body.username;
   if (newUsername !== undefined && newUsername !== user.username) {
@@ -75,8 +78,9 @@ async function updateUser(request: NextRequest, id: string, body: Record<string,
   if (body.password !== undefined && body.password !== "") {
     const passwordError = validatePassword(body.password, user.username);
     if (passwordError) return errorResponse(passwordError);
-    if (isSelf && !(await currentPasswordMatches(body.currentPassword, user.passwordHash))) {
-      return errorResponse("Current password is incorrect");
+    if (isSelf) {
+      const passwordCheck = await checkCurrentPassword(body.currentPassword, storedUsername, user.passwordHash);
+      if (passwordCheck) return passwordCheck;
     }
     user.passwordHash = await hashPassword(body.password as string);
     user.passwordChangedAt = new Date();
@@ -109,6 +113,26 @@ async function deleteUser(id: string): Promise<NextResponse> {
   return new NextResponse(null, { status: 204 });
 }
 
-async function currentPasswordMatches(currentPassword: unknown, passwordHash: string): Promise<boolean> {
-  return typeof currentPassword === "string" && currentPassword !== "" && comparePassword(currentPassword, passwordHash);
+async function checkCurrentPassword(
+  currentPassword: unknown,
+  username: string,
+  passwordHash: string
+): Promise<NextResponse | null> {
+  const attempts = passwordAttempts();
+  const key = usernameKey(username);
+  const retryAfter = attempts.retryAfter(key);
+  if (retryAfter > 0) {
+    return NextResponse.json(
+      { error: "Too many wrong passwords. Try again later." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    );
+  }
+
+  attempts.recordAttempt(key);
+  const matches =
+    typeof currentPassword === "string" && currentPassword !== "" && (await comparePassword(currentPassword, passwordHash));
+  if (!matches) return errorResponse("Current password is incorrect");
+
+  attempts.undoAttempt(key);
+  return null;
 }

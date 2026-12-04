@@ -136,7 +136,7 @@ export default function AccountDetailPage() {
 
   async function deleteAccount() {
     const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error("Failed to delete account.");
+    if (!res.ok) throw new Error();
     router.push("/");
   }
 
@@ -178,6 +178,7 @@ export default function AccountDetailPage() {
         message={`Delete "${account.name}" and all of its history? This cannot be undone.`}
         confirmLabel="Delete Account"
         busyLabel="Deleting…"
+        errorMessage="Could not delete the account. Try again."
         onConfirm={deleteAccount}
         onClose={() => setConfirmingDelete(false)}
       />

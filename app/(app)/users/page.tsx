@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
-import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ConfirmDialog, { ConfirmActionError } from "../../../components/ui/ConfirmDialog";
 import { PageContainer } from "../../../components/ui/DashboardGrid";
 import FormError from "../../../components/ui/FormError";
 import Field from "../../../components/ui/Field";
@@ -192,7 +192,8 @@ export default function UsersPage() {
     const res = await fetch(`/api/users/${user._id}`, { method: "DELETE" });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error ?? "Failed to delete user.");
+      if (data.error) throw new ConfirmActionError(data.error);
+      throw new Error();
     }
     setUsers((prev) => prev.filter((u) => u._id !== user._id));
   }
@@ -325,6 +326,7 @@ export default function UsersPage() {
         message={`Delete "${deleting?.username}"? Their API keys are revoked too. This cannot be undone.`}
         confirmLabel="Delete User"
         busyLabel="Deleting…"
+        errorMessage="Could not delete the user. Try again."
         onConfirm={() => deleteUser(deleting!)}
         onClose={() => setDeleting(null)}
       />

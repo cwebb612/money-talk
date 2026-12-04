@@ -48,7 +48,7 @@ export default function LoginPage() {
       <Brand />
       <Card className="w-full max-w-sm">
         <h1 className="mb-5 text-lg font-semibold tracking-tight">Sign in</h1>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Field label="Username" htmlFor="username">
             <Input id="username" name="username" type="text" autoComplete="username" required />
           </Field>

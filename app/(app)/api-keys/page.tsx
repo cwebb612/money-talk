@@ -69,7 +69,7 @@ export default function ApiKeysPage() {
 
   async function revokeKey(key: ApiKey) {
     const res = await fetch(`/api/keys/${key._id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error("Failed to revoke key.");
+    if (!res.ok) throw new Error();
     setKeys((prev) => prev.filter((k) => k._id !== key._id));
   }
 
@@ -198,6 +198,7 @@ export default function ApiKeysPage() {
         message={`Revoke "${revoking?.name}"? Any app that uses this key loses access immediately.`}
         confirmLabel="Revoke Key"
         busyLabel="Revoking…"
+        errorMessage="Could not revoke the key. Try again."
         onConfirm={() => revokeKey(revoking!)}
         onClose={() => setRevoking(null)}
       />
