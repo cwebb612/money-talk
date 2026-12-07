@@ -1,5 +1,5 @@
 ---
-name: ship
+name: ship-it
 description: Run checks, optionally commit, push, and open a PR with a bump label
 ---
 
