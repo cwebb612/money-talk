@@ -76,6 +76,10 @@ describe("note validation", () => {
   it("accepts only YYYY-MM-DD dates", () => {
     expect(isDateString("2026-11-13")).toBe(true);
     expect(isDateString("11/13/2026")).toBe(false);
+    expect(isDateString("2025-02-30")).toBe(false);
+    expect(isDateString("2025-13-01")).toBe(false);
+    expect(isDateString("2024-02-29")).toBe(true);
+    expect(isDateString("2025-02-29")).toBe(false);
   });
 });
 

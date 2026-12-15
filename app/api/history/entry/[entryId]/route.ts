@@ -1,82 +1,55 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { getSessionUserId } from "../../../../../lib/auth/currentUser";
-import connect from "../../../../../lib/db/mongodb";
-import HistoryEntry from "../../../../../lib/db/models/historyEntry";
-import Account from "../../../../../lib/db/models/account";
+import { deleteHistoryEntry, findHistoryEntry, toHistoryEntryDTO, updateHistoryEntry } from "../../../../../lib/db/historyQueries";
+import { Holding } from "../../../../../lib/types/account";
+import { isFiniteNumber, parseHoldings } from "../../../../../lib/utils/holdings";
+import { isUuid } from "../../../../../lib/utils/ids";
 import { calculateAccountValue } from "../../../../../lib/utils/money";
-import { resyncAccountFromHistory } from "../../../../../lib/utils/historySync";
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ entryId: string }> }
-) {
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+type RouteContext = { params: Promise<{ entryId: string }> };
 
-  const { entryId } = await params;
-  if (!Types.ObjectId.isValid(entryId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await connect();
-
-  const entry = await HistoryEntry.findById(entryId);
-  if (!entry) return NextResponse.json({ error: "History entry not found" }, { status: 404 });
-
-  const account = await Account.findById(entry.accountId);
-  if (!account) return NextResponse.json({ error: "Account not found" }, { status: 404 });
-
-  const body = await request.json().catch(() => ({}));
-
-  if (account.type === "investment") {
-    if (!Array.isArray(body.holdings)) {
-      return NextResponse.json({ error: "holdings array is required for investment accounts" }, { status: 400 });
-    }
-    entry.holdings = body.holdings;
-    entry.value = calculateAccountValue({ type: account.type, holdings: body.holdings });
-  } else {
-    if (typeof body.value !== "number" || Number.isNaN(body.value)) {
-      return NextResponse.json({ error: "value is required" }, { status: 400 });
-    }
-    entry.value = body.value;
-  }
-
-  await entry.save();
-  await resyncAccountFromHistory(account._id);
-
-  return NextResponse.json({
-    _id: entry._id.toString(),
-    accountId: entry.accountId.toString(),
-    value: entry.value,
-    holdings: entry.holdings,
-    date: entry.date,
-    recordedAt: entry.recordedAt,
-  });
+function notFound(): NextResponse {
+  return NextResponse.json({ error: "History entry not found" }, { status: 404 });
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ entryId: string }> }
-) {
+export async function PATCH(request: NextRequest, { params }: RouteContext) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { entryId } = await params;
-  if (!Types.ObjectId.isValid(entryId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await connect();
+  if (!isUuid(entryId)) return notFound();
 
-  const entry = await HistoryEntry.findById(entryId);
-  if (!entry) return NextResponse.json({ error: "History entry not found" }, { status: 404 });
+  const found = await findHistoryEntry(entryId);
+  if (!found) return notFound();
 
-  const remainingCount = await HistoryEntry.countDocuments({ accountId: entry.accountId });
-  if (remainingCount <= 1) {
-    return NextResponse.json(
-      { error: "Can't delete the only history entry for an account" },
-      { status: 400 }
-    );
+  const body = await request.json().catch(() => ({}));
+  let change: { value: number; holdings?: Holding[] };
+  if (found.accountType === "investment") {
+    const holdings = parseHoldings(body?.holdings);
+    if (!holdings) {
+      return NextResponse.json({ error: "holdings must be a list of { ticker, quantity, pricePerUnit } with finite numbers" }, { status: 400 });
+    }
+    change = { value: calculateAccountValue({ type: "investment", holdings }), holdings };
+  } else {
+    if (!isFiniteNumber(body?.value)) return NextResponse.json({ error: "value must be a finite number" }, { status: 400 });
+    change = { value: body.value };
   }
 
-  const accountId = entry.accountId as Types.ObjectId;
-  await entry.deleteOne();
-  await resyncAccountFromHistory(accountId);
+  const updated = await updateHistoryEntry(entryId, change);
+  return updated ? NextResponse.json(toHistoryEntryDTO(updated)) : notFound();
+}
 
+export async function DELETE(_request: NextRequest, { params }: RouteContext) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { entryId } = await params;
+  if (!isUuid(entryId)) return notFound();
+
+  const result = await deleteHistoryEntry(entryId);
+  if (result === "notFound") return notFound();
+  if (result === "lastEntry") {
+    return NextResponse.json({ error: "Can't delete the only history entry for an account" }, { status: 400 });
+  }
   return NextResponse.json({ ok: true });
 }

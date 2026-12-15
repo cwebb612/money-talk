@@ -1,8 +1,9 @@
-import { Types } from "mongoose";
-import Note from "./models/note";
-import Account from "./models/account";
-import User from "./models/user";
+import { and, eq, isNotNull, SQL } from "drizzle-orm";
 import { NoteDTO, sortNotes } from "../utils/notes";
+import { isUuid } from "../utils/ids";
+import connect from "./postgres";
+import { accounts, notes, users } from "./schema";
+import { accountExists as accountRowExists } from "./accountQueries";
 
 interface NoteQuery {
   id?: string;
@@ -11,47 +12,64 @@ interface NoteQuery {
 }
 
 export async function findNotes(filter: NoteQuery = {}): Promise<NoteDTO[]> {
-  const query: Record<string, unknown> = {};
-  if (filter.id) query._id = new Types.ObjectId(filter.id);
-  if (filter.accountId) query.accountId = new Types.ObjectId(filter.accountId);
-  if (filter.datedOnly) query.date = { $ne: null };
+  const conditions: (SQL | undefined)[] = [
+    filter.id ? eq(notes.id, filter.id) : undefined,
+    filter.accountId ? eq(notes.accountId, filter.accountId) : undefined,
+    filter.datedOnly ? isNotNull(notes.date) : undefined,
+  ];
 
-  const notes = await Note.find(query).lean();
-  if (notes.length === 0) return [];
-
-  const accountIds = [...new Set(notes.flatMap((n) => (n.accountId ? [n.accountId.toString()] : [])))];
-  const authorIds = [...new Set(notes.map((n) => n.authorId.toString()))];
-
-  const [accounts, authors] = await Promise.all([
-    Account.find({ _id: { $in: accountIds } }, { name: 1 }).lean(),
-    User.find({ _id: { $in: authorIds } }, { username: 1 }).lean(),
-  ]);
-  const accountNames = new Map(accounts.map((a) => [a._id.toString(), a.name]));
-  const authorNames = new Map(authors.map((u) => [u._id.toString(), u.username]));
+  const db = await connect();
+  const rows = await db
+    .select({ note: notes, accountName: accounts.name, authorName: users.username })
+    .from(notes)
+    .leftJoin(accounts, eq(accounts.id, notes.accountId))
+    .leftJoin(users, eq(users.id, notes.authorId))
+    .where(and(...conditions));
 
   return sortNotes(
-    notes.map((n) => {
-      const accountId = n.accountId ? n.accountId.toString() : null;
-      return {
-        _id: n._id.toString(),
-        body: n.body,
-        date: n.date ?? null,
-        accountId,
-        accountName: accountId ? accountNames.get(accountId) ?? null : null,
-        authorName: authorNames.get(n.authorId.toString()) ?? null,
-        createdAt: n.createdAt.toISOString(),
-        updatedAt: n.updatedAt.toISOString(),
-      };
-    })
+    rows.map(({ note, accountName, authorName }) => ({
+      _id: note.id,
+      body: note.body,
+      date: note.date,
+      accountId: note.accountId,
+      accountName,
+      authorName,
+      createdAt: note.createdAt.toISOString(),
+      updatedAt: note.updatedAt.toISOString(),
+    }))
   );
 }
 
 export async function accountExists(accountId: unknown): Promise<boolean> {
-  if (typeof accountId !== "string" || !Types.ObjectId.isValid(accountId)) return false;
-  return (await Account.exists({ _id: accountId })) !== null;
+  return isUuid(accountId) && (await accountRowExists(accountId));
 }
 
 export async function findNoteById(id: string): Promise<NoteDTO | null> {
   const [note] = await findNotes({ id });
   return note ?? null;
+}
+
+export async function insertNote(values: typeof notes.$inferInsert): Promise<string> {
+  const db = await connect();
+  const [note] = await db.insert(notes).values(values).returning({ id: notes.id });
+  return note.id;
+}
+
+export async function updateNote(
+  id: string,
+  changes: Partial<Pick<typeof notes.$inferInsert, "body" | "date" | "accountId">>
+): Promise<boolean> {
+  const db = await connect();
+  const updated = await db
+    .update(notes)
+    .set({ ...changes, updatedAt: new Date() })
+    .where(eq(notes.id, id))
+    .returning({ id: notes.id });
+  return updated.length > 0;
+}
+
+export async function deleteNote(id: string): Promise<boolean> {
+  const db = await connect();
+  const deleted = await db.delete(notes).where(eq(notes.id, id)).returning({ id: notes.id });
+  return deleted.length > 0;
 }

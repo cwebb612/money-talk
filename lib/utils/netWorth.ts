@@ -85,3 +85,7 @@ export function currentTotals(accounts: Array<{ type: string; currentValue?: num
     cash: byType.cash,
   };
 }
+
+export function sliceSeries<T extends { date: string }>(series: T[], from?: string | null, to?: string | null): T[] {
+  return series.filter((point) => (!from || point.date >= from) && (!to || point.date <= to));
+}

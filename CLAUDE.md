@@ -14,14 +14,21 @@ npx tsc --noEmit     # type check without building
 npm run test:integration   # Playwright e2e tests (tests/integration/)
 npm run test:unit          # Jest unit tests (tests/unit/)
 
-# Docker — with bundled MongoDB (default)
-docker compose up -d       # spins up MongoDB + the app together
+# Docker — with bundled PostgreSQL (default)
+docker compose up -d       # spins up PostgreSQL + the app together
 docker compose down        # stop
 
-# Docker — bring your own MongoDB
-docker compose -f docker-compose.no-mongo.yml up -d   # app only; point MONGO_URL at an external DB
-docker compose -f docker-compose.no-mongo.yml down
+# Docker — bring your own PostgreSQL
+docker compose -f docker-compose.external-db.yml up -d   # app only; point DATABASE_URL at an external DB
+docker compose -f docker-compose.external-db.yml down
+
+# Schema — after a change to lib/db/schema.ts
+npm run db:generate -- --name <change>   # writes a new SQL file in drizzle/; commit it
 ```
+
+## One-time MongoDB to PostgreSQL util
+
+`scripts/migrate-mongo-to-postgres.ts` (`npm run migrate:from-mongo`) moves a v1 (MongoDB) install to PostgreSQL. It applies the migrations in `drizzle/`, refuses a target with rows, copies all data in one transaction, and compares the net worth series of both databases. Without `--confirm` it rolls back. It reads `MONGO_URL`, `MONGO_DB_NAME` and `DATABASE_URL` from `.env` in the repo folder; a value set in the shell wins over `.env`. It prints both targets (passwords masked) before it starts. It is not part of the Docker image. The plan and runbook are in `docs/postgres-migration.md`.
 
 ## Test data seed script
 
@@ -37,7 +44,7 @@ npx tsx scripts/seed-test-data.ts
 npx tsx scripts/seed-test-data.ts --confirm
 ```
 
-The script reads `MONGO_URL` and `MONGO_DB_NAME` from `.env` automatically. Running without `--confirm` always prints the target connection details and exits — it will never modify data by accident.
+The script reads `DATABASE_URL` from `.env` automatically and applies the schema migrations first. Running without `--confirm` always prints the target connection details and exits — it will never modify data by accident.
 
 What gets created:
 - Cash: Chase Checking, Marcus High-Yield Savings
@@ -46,28 +53,27 @@ What gets created:
 
 ## Environment Variables
 
-### Default setup — bundled MongoDB (`docker-compose.yml`)
+### Default setup — bundled PostgreSQL (`docker-compose.yml`)
 
-Uses `MONGO_USERNAME` / `MONGO_PASSWORD` to initialise MongoDB and build the connection URL internally. Copy `.env.example` to `.env`.
+Uses `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` to initialise PostgreSQL 18 and build `DATABASE_URL` internally. Copy `.env.example` to `.env`.
 
 | Variable | Description |
 |---|---|
-| `MONGO_USERNAME` | MongoDB root username (created on first run) |
-| `MONGO_PASSWORD` | MongoDB root password (created on first run) |
-| `MONGO_DB_NAME` | Database name |
+| `POSTGRES_USER` | PostgreSQL user (created on first run) |
+| `POSTGRES_PASSWORD` | PostgreSQL password (created on first run); letters and digits only, so the URL needs no encoding |
+| `POSTGRES_DB` | Database name |
 | `JWT_SECRET` | Secret for signing JWT tokens (min 32 chars) |
 | `APP_USERNAME` | App login username |
 | `APP_PASSWORD` | Plain text password — bcrypt-hashed on first startup, never stored plain; must meet the password policy |
 | `COOKIE_SECURE` | Optional. `true` or `false` forces the cookie `Secure` flag; default is on for HTTPS requests (`X-Forwarded-Proto`) |
 
-### External MongoDB setup (`docker-compose.no-mongo.yml`)
+### External PostgreSQL setup (`docker-compose.external-db.yml`)
 
-Use this when you already have a MongoDB instance running elsewhere. Copy `.env.example.no-mongo` to `.env`.
+Use this when you already have a PostgreSQL server running elsewhere. Copy `.env.example.external-db` to `.env`.
 
 | Variable | Description |
 |---|---|
-| `MONGO_URL` | Full connection string (`mongodb://USERNAME:PASSWORD@HOST:PORT`) |
-| `MONGO_DB_NAME` | Database name — used as both the target database and auth source |
+| `DATABASE_URL` | Full connection string (`postgres://USERNAME:PASSWORD@HOST:5432/DB`); add `?sslmode=require` for TLS. `checkStartupConfig` stops the server when it is missing |
 | `JWT_SECRET` | Secret for signing JWT tokens (min 32 chars) |
 | `APP_USERNAME` | App login username |
 | `APP_PASSWORD` | Plain text password — bcrypt-hashed on first startup, never stored plain |
@@ -89,27 +95,27 @@ Docker images can also be published manually via **Actions → Publish to Docker
 
 - `proxy.ts` guards all `/(app)` routes. It reads the `token` httpOnly cookie and calls `verifyToken` (a fast JWT check). Unauthenticated requests redirect to `/login`. For `/api/*` (except `/api/v1/*`) it blocks state-changing requests with `Sec-Fetch-Site` other than `same-origin`/`none` or with a non-JSON `Content-Type` (`lib/auth/csrf.ts`).
 - Route handlers and the `(app)` layout call `getSessionUser()` / `getSessionUserId()` from `lib/auth/currentUser.ts`. These load the user from the DB and compare the JWT `sv` claim with `User.sessionVersion`, so a deleted user, a password change or a role change ends old sessions. Use them for every new session-gated route; never read the cookie directly.
-- `instrumentation.ts` calls `checkStartupConfig` (`lib/startupChecks.ts`), which stops the server at startup when `JWT_SECRET` is missing, shorter than 32 characters, or the example value.
+- `instrumentation.ts` calls `checkStartupConfig` (`lib/startupChecks.ts`), which stops the server at startup when `JWT_SECRET` is missing, shorter than 32 characters, or the example value, or when `DATABASE_URL` is missing.
 - The login route rate-limits attempts in memory (`lib/auth/rateLimit.ts`): 10 per username and 30 per IP in 15 minutes. An attempt counts before the password check, so parallel requests can't pass the limit. The username limiter (`passwordAttempts()` in `lib/auth/passwordAttempts.ts`) is shared with the current-password check in `PUT /api/users/[id]`, and its key comes from `usernameKey` (NFKC + lowercase), so look-alike usernames share one limit. A successful login rehashes a password hash with a cost below 12. The IP is the right-most `X-Forwarded-For` address (the one the nearest proxy added).
 - Server pages that read the database call `requirePageUser()` themselves. The `(app)` layout check alone is not enough, because Next.js does not re-render a shared layout on client-side navigation.
 - Changes to a user (`PUT` / `DELETE /api/users/[id]`) run one at a time through `serializeUserChange`, so two requests can't remove the last admin together.
 - Auth API routes live at `app/api/auth/login` and `app/api/auth/logout`.
-- On first DB connection, `lib/db/migrations.ts` runs idempotent security migrations (users without `role` become `admin`; plaintext API keys become SHA-256 `keyHash`). Then `lib/db/seed.ts` creates an admin from `APP_USERNAME` + `APP_PASSWORD` only if no admin exists and the password meets the policy.
+- On first DB connection, `lib/db/postgres.ts` applies the SQL migrations in `drizzle/`. Then `lib/db/seed.ts` creates an admin from `APP_USERNAME` + `APP_PASSWORD` only if no admin exists and the password meets the policy.
 
 ### Data model
 
-Six MongoDB collections via Mongoose (`lib/db/models/`):
+Seven PostgreSQL tables, defined with Drizzle in `lib/db/schema.ts`. Primary keys are UUIDs; validate route IDs with `isUuid` (`lib/utils/ids.ts`) before a query, because PostgreSQL rejects a malformed UUID with an error. API responses keep the name `_id` for the ID (the public `/api/v1` uses `id`). Put new queries in the module for their table (`lib/db/*Queries.ts`). A schema change needs `npm run db:generate` and a committed SQL file in `drizzle/`:
 
-- **users** — multi-user; username + bcrypt passwordHash (cost 12) + `role` (`admin | member`) + `sessionVersion` + `passwordChangedAt` + `lastLoginAt`. Admins manage all users; members change only their own username and password (current password required). At least one admin must remain: the last admin can't be deleted or demoted. Usernames match case-insensitively (`USERNAME_COLLATION`). New passwords must pass `validatePassword` in `lib/auth/passwordPolicy.ts` (10+ characters, 3 of 4 character types, not common or patterned, not containing the username, max 72 bytes).
-- **accounts** — `type` enum: `cash | investment | liability`. Cash/liability have a `balance` field. Investment accounts have a `holdings[]` array of `{ticker, quantity, pricePerUnit}`. `currentValue` is derived and stored on every save. Shared across all users — no `userId` scoping.
-- **history** — time-series log (`HistoryEntry` model). The MongoDB collection is still named `activities`, so existing data stays in place. Never change that collection name without a data migration. One entry is written every time an account is created or reconciled (upserted per `{accountId, date}`). Used to build the net worth graph. Entries can also be edited or deleted directly via the history UI (`PATCH`/`DELETE /api/history/entry/[entryId]`); editing or deleting an account's most-recent entry resyncs `Account.balance`/`holdings`/`currentValue` via `lib/utils/historySync.ts`, and an account's last remaining entry can't be deleted. Shared across all users — no `userId` scoping.
-- **notes** — free-text notes: `body`, `date` (YYYY-MM-DD or `null`), optional `accountId`, `authorId`. A dated note shows as a marker on `NetWorthChart` (snapped to the last chart point on or before its date by `attachNotesToSeries` in `lib/utils/notes.ts`); an undated note shows only on `/notes`. Session-gated CRUD at `/api/notes` and `/api/notes/[id]`. Deleting an account unlinks its notes (`accountId` → `null`). Shared across all users — no `userId` scoping.
-- **goals** — financial goals: `title`, `notes`, `metric` (`netWorth | assets | investments | cash | liabilities | debtRatio | accounts` + `accountIds`; `debtRatio` is debt as a % of assets and allows only a fixed target), `direction` (`increase`, or `decrease` for debt — set by the server), `startValue`/`startDate` (snapshot at creation; reset when the metric or accounts change; a `contribution` goal can set a past `startDate` and its `startValue` comes from account history), `targetMode` (`fixed | growing | contribution | fire | coastFire`; `contribution` = "Add amount": target is `startValue` ± `targetAmount`), `targetAmount`, `targetGrowthRate` (yearly %; inflation for FIRE modes), optional `targetDate`, `fireInputs`, `status` (`active | achieved | archived`), `achievedAt`, `showOnDashboard`, `priority` (order), `template` (the suggestion key that created it). Session-gated CRUD at `/api/goals`, `/api/goals/[id]`, and `PUT /api/goals/order`. Deleting an account pulls it from `accountIds`. Shared across all users — no `userId` scoping.
-- **apikeys** — API key records: `name`, `keyHash` (SHA-256 of the key; the plaintext key is returned only once, by `POST /api/keys`), `prefix` (first 11 chars for display), `lastUsedAt`. Scoped to `userId`; deleted with their user.
+- **users** — multi-user; username + bcrypt passwordHash (cost 12) + `role` (`admin | member`) + `sessionVersion` + `passwordChangedAt` + `lastLoginAt`. Admins manage all users; members change only their own username and password (current password required). At least one admin must remain: the last admin can't be deleted or demoted. Usernames match case-insensitively (unique index on `lower(username)`; a duplicate maps to 409 via `isUsernameConflict`). New passwords must pass `validatePassword` in `lib/auth/passwordPolicy.ts` (10+ characters, 3 of 4 character types, not common or patterned, not containing the username, max 72 bytes).
+- **accounts** — `name`, `type` (`cash | investment | liability`), `institutionUrl`, `notes`. The table stores no balance, holdings or value: `lib/db/accountQueries.ts` reads them from the account's newest history entry (latest `date`, via a lateral join), and `AccountDTO` exposes `balance`, `holdings`, `currentValue` and `lastUpdated`. Shared across all users — no `userId` scoping.
+- **history_entries** — time-series log: `accountId`, `value`, `holdings` (jsonb), `date`, `recordedAt` (set by the server). One entry per account and date (unique constraint); every write goes through `upsertHistoryEntry` in `lib/db/historyQueries.ts`, so a second write on a day updates the entry. Written on account create, reconcile (only when the request has a balance or holdings) and price refresh. Used to build the net worth graph and the current account state. Entries can be edited or deleted via the history UI (`PATCH`/`DELETE /api/history/entry/[entryId]`); an account's last entry can't be deleted (the delete locks the account row). Deleting an account deletes its history (foreign key). Shared across all users — no `userId` scoping.
+- **notes** — free-text notes: `body`, `date` (YYYY-MM-DD or `null`), optional `accountId`, `authorId`. A dated note shows as a marker on `NetWorthChart` (snapped to the last chart point on or before its date by `attachNotesToSeries` in `lib/utils/notes.ts`); an undated note shows only on `/notes`. Session-gated CRUD at `/api/notes` and `/api/notes/[id]`. Deleting an account or a user sets the note's `accountId` / `authorId` to `null` (foreign keys). Shared across all users — no `userId` scoping.
+- **goals** — financial goals: `title`, `notes`, `metric` (`netWorth | assets | investments | cash | liabilities | debtRatio | accounts` + `accountIds`; `debtRatio` is debt as a % of assets and allows only a fixed target), `direction` (`increase`, or `decrease` for debt — set by the server), `startValue`/`startDate` (snapshot at creation; reset when the metric or accounts change; a `contribution` goal can set a past `startDate` and its `startValue` comes from account history), `targetMode` (`fixed | growing | contribution | fire | coastFire`; `contribution` = "Add amount": target is `startValue` ± `targetAmount`), `targetAmount`, `targetGrowthRate` (yearly %; inflation for FIRE modes), optional `targetDate`, `fireInputs`, `status` (`active | achieved | archived`), `achievedAt`, `showOnDashboard`, `priority` (order), `template` (the suggestion key that created it). Session-gated CRUD at `/api/goals`, `/api/goals/[id]`, and `PUT /api/goals/order`. `accountIds` live in the `goal_accounts` join table; deleting an account removes its links (foreign key). The goal value lists have check constraints. Shared across all users — no `userId` scoping.
+- **api_keys** — API key records: `name`, `keyHash` (SHA-256 of the key; the plaintext key is returned only once, by `POST /api/keys`), `prefix` (first 11 chars for display), `lastUsedAt`. Scoped to `userId`; deleted with their user.
 
 ### Net worth graph
 
-The dashboard aggregates the `activities` collection server-side: for each calendar day, take the latest snapshot per account, then sum assets and subtract liabilities. This produces the `{date, value}[]` array fed to `NetWorthChart` (Recharts `LineChart`). The same aggregation is reused by the analytics page (`app/(app)/analytics/page.tsx`), which also builds a per-account history array for the per-account chart mode.
+The dashboard aggregates the `history_entries` table server-side (`allHistoryValues`, then `buildNetWorthSeries`): for each calendar day, take the latest snapshot per account, then sum assets and subtract liabilities. This produces the `{date, value}[]` array fed to `NetWorthChart` (Recharts `LineChart`). The same aggregation is reused by the analytics page (`app/(app)/analytics/page.tsx`), which also builds a per-account history array for the per-account chart mode.
 
 The history page reads raw (non-aggregated) history entries instead, through separate endpoints: `GET /api/history` (all accounts, paginated, joined with account name/type) and `GET /api/accounts/[id]/history-entries` (one account, filtered by a `months` calendar window). Neither touches the existing `GET /api/accounts/[id]/history`, which still returns aggregated `{date, value}[]` for the chart.
 
@@ -129,7 +135,7 @@ The history page reads raw (non-aggregated) history entries instead, through sep
 
 ### DB connection
 
-`lib/db/mongodb.ts` uses a module-level cached promise (`global._mongooseConnection`) to survive Next.js hot-reload without opening multiple connections.
+`lib/db/postgres.ts` exports `connect()`, which returns a cached promise of the Drizzle database (`global._db`) to survive Next.js hot-reload without opening multiple pools. The first call applies the migrations and seeds the first admin. The pool logs idle-connection errors, so a database restart does not stop the app. `GET /api/history/net-worth` and `/api/v1/net-worth` build the full series, then keep `from`–`to` (`sliceSeries`).
 
 ### Styling
 
@@ -157,11 +163,11 @@ Named breakpoints live in `app/globals.css` (`@theme`: `--breakpoint-phone` 30re
 
 - `lib/utils/format.ts` — shared date and label formatting: `formatDate` (YYYY-MM-DD), `formatTimestamp`, `formatMonthYear`, `formatSignedUSD`
 - `lib/utils/money.ts` — `calculateAccountValue(account)` (pure, no DB) and `formatUSD(value)`
-- `lib/utils/historySync.ts` — `resyncAccountFromHistory(accountId)` recomputes an account's denormalized `balance`/`holdings`/`currentValue` from its latest remaining history entry; called after an entry edit or delete
+- `lib/utils/accountInput.ts` and `lib/utils/holdings.ts` — request parsing for accounts: `parseAccountFields`, `parseAccountState`, `parseEntryDate` (real calendar date, default today), `parseHoldings`, `isFiniteNumber`. `isDateString` in `lib/utils/filters.ts` rejects impossible dates
 - `lib/utils/goals.ts` — pure goal logic: `metricValue`, `targetAt` (fixed, growing, FIRE, Coast FIRE targets over time), `goalProgress`, `buildMetricSeries`, `projectCompletion`, `requiredMonthly`, `suggestGoals`, `validateGoalFields`. FIRE math is in `lib/utils/fire.ts`
 - `lib/auth/session.ts` — `signToken`, `verifyToken`, `setSessionCookie`, `clearSessionCookie`
 - `lib/auth/password.ts` — `hashPassword`, `comparePassword`, `needsRehash`, `burnPasswordCompare` (equal timing for unknown usernames) (bcryptjs, saltRounds: 12)
-- `lib/auth/apiKey.ts` — `generateApiKey()`, `hashApiKey()`, `validateApiKey(request)` (looks up `keyHash`; rejects keys whose user no longer exists)
+- `lib/auth/apiKey.ts` — `generateApiKey()`, `hashApiKey()`, `validateApiKey(request)` (looks up `keyHash` and sets `lastUsedAt`; a deleted user's keys are deleted by a foreign key)
 - `lib/auth/passwordPolicy.ts` — pure `validatePassword`, `passwordChecks` (live checklist in `components/users/PasswordChecklist.tsx`), `validateUsername`
 - `lib/utils/url.ts` — `isHttpUrl`; account `institutionUrl` must be http or https
 - `lib/swagger.ts` — `getApiDocs()` builds the OpenAPI spec via `next-swagger-doc`; all paths are defined inline in the spec definition (not via JSDoc scanning); `app/api/_docs/routes.ts` is an empty placeholder that satisfies the required `apiFolder` parameter

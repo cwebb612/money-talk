@@ -57,30 +57,27 @@
  *               $ref: '#/components/schemas/Error'
  */
 import { NextRequest, NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
 import { getSessionUserId } from "../../../lib/auth/currentUser";
-import connect from "../../../lib/db/mongodb";
-import ApiKey from "../../../lib/db/models/apiKey";
+import connect from "../../../lib/db/postgres";
+import { apiKeys } from "../../../lib/db/schema";
 import { generateApiKey, hashApiKey, keyPrefix } from "../../../lib/auth/apiKey";
-import { Types } from "mongoose";
+
+const keyFields = {
+  _id: apiKeys.id,
+  name: apiKeys.name,
+  prefix: apiKeys.prefix,
+  createdAt: apiKeys.createdAt,
+  lastUsedAt: apiKeys.lastUsedAt,
+};
 
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  await connect();
-  const keys = await ApiKey.find({ userId: new Types.ObjectId(userId) })
-    .sort({ createdAt: -1 })
-    .lean();
-
-  return NextResponse.json(
-    keys.map((k) => ({
-      _id: k._id.toString(),
-      name: k.name,
-      prefix: k.prefix,
-      createdAt: k.createdAt,
-      lastUsedAt: k.lastUsedAt,
-    }))
-  );
+  const db = await connect();
+  const keys = await db.select(keyFields).from(apiKeys).where(eq(apiKeys.userId, userId)).orderBy(desc(apiKeys.createdAt));
+  return NextResponse.json(keys);
 }
 
 export async function POST(request: NextRequest) {
@@ -93,24 +90,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "name is required (at most 100 characters)" }, { status: 400 });
   }
 
-  await connect();
+  const db = await connect();
   const rawKey = generateApiKey();
-  const apiKey = await ApiKey.create({
-    userId: new Types.ObjectId(userId),
-    name,
-    keyHash: hashApiKey(rawKey),
-    prefix: keyPrefix(rawKey),
-  });
+  const [apiKey] = await db
+    .insert(apiKeys)
+    .values({ userId, name, keyHash: hashApiKey(rawKey), prefix: keyPrefix(rawKey) })
+    .returning(keyFields);
 
-  return NextResponse.json(
-    {
-      _id: apiKey._id.toString(),
-      name: apiKey.name,
-      key: rawKey,
-      prefix: apiKey.prefix,
-      createdAt: apiKey.createdAt,
-      lastUsedAt: null,
-    },
-    { status: 201 }
-  );
+  return NextResponse.json({ ...apiKey, key: rawKey }, { status: 201 });
 }

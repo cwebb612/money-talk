@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { getSessionUserId } from "../../../../lib/auth/currentUser";
-import connect from "../../../../lib/db/mongodb";
-import Note from "../../../../lib/db/models/note";
-import { accountExists, findNoteById } from "../../../../lib/db/noteQueries";
+import { accountExists, deleteNote, findNoteById, updateNote } from "../../../../lib/db/noteQueries";
+import { isUuid } from "../../../../lib/utils/ids";
 import { validateNoteBody } from "../../../../lib/utils/notes";
 import { isDateString } from "../../../../lib/utils/filters";
 
@@ -15,7 +13,7 @@ export async function PATCH(
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Note not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Note not found" }, { status: 404 });
 
   const body = await request.json().catch(() => ({}));
 
@@ -27,18 +25,16 @@ export async function PATCH(
     return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
   }
 
-  await connect();
-  const note = await Note.findById(id);
-  if (!note) return NextResponse.json({ error: "Note not found" }, { status: 404 });
-
   if (body.accountId != null && !(await accountExists(body.accountId))) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
-  if (body.body !== undefined) note.body = body.body.trim();
-  if (body.date !== undefined) note.date = body.date;
-  if (body.accountId !== undefined) note.accountId = body.accountId ? new Types.ObjectId(body.accountId) : null;
-  await note.save();
+  const updated = await updateNote(id, {
+    ...(body.body !== undefined ? { body: body.body.trim() } : {}),
+    ...(body.date !== undefined ? { date: body.date } : {}),
+    ...(body.accountId !== undefined ? { accountId: body.accountId || null } : {}),
+  });
+  if (!updated) return NextResponse.json({ error: "Note not found" }, { status: 404 });
 
   return NextResponse.json(await findNoteById(id));
 }
@@ -51,11 +47,8 @@ export async function DELETE(
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Note not found" }, { status: 404 });
-
-  await connect();
-  const result = await Note.deleteOne({ _id: id });
-  if (result.deletedCount === 0) return NextResponse.json({ error: "Note not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Note not found" }, { status: 404 });
+  if (!(await deleteNote(id))) return NextResponse.json({ error: "Note not found" }, { status: 404 });
 
   return NextResponse.json({ ok: true });
 }

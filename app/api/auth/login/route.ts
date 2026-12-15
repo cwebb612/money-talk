@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import connect from "../../../../lib/db/mongodb";
-import User, { USERNAME_COLLATION } from "../../../../lib/db/models/user";
+import { eq } from "drizzle-orm";
+import connect from "../../../../lib/db/postgres";
+import { users } from "../../../../lib/db/schema";
+import { findUserByUsername } from "../../../../lib/db/userQueries";
 import { burnPasswordCompare, comparePassword, hashPassword, needsRehash } from "../../../../lib/auth/password";
 import { signToken, setSessionCookie } from "../../../../lib/auth/session";
 import { clientIp, createRateLimiter, usernameKey } from "../../../../lib/auth/rateLimit";
@@ -46,8 +48,7 @@ export async function POST(request: NextRequest) {
   if (ipKey) perIp.recordAttempt(ipKey);
   perUsername.recordAttempt(userKey);
 
-  await connect();
-  const user = await User.findOne({ username }).collation(USERNAME_COLLATION);
+  const user = await findUserByUsername(username);
   const valid = await checkPassword(user, password);
   if (!user || !valid) return invalid();
 
@@ -55,9 +56,10 @@ export async function POST(request: NextRequest) {
   perUsername.reset(userKey);
   const update: { lastLoginAt: Date; passwordHash?: string } = { lastLoginAt: new Date() };
   if (needsRehash(user.passwordHash)) update.passwordHash = await hashPassword(password);
-  await User.updateOne({ _id: user._id }, update);
+  const db = await connect();
+  await db.update(users).set(update).where(eq(users.id, user.id));
 
-  const token = await signToken({ userId: user._id.toString(), sv: user.sessionVersion ?? 0 });
+  const token = await signToken({ userId: user.id, sv: user.sessionVersion });
   const response = NextResponse.json({ ok: true });
   setSessionCookie(response, token, request);
   return response;

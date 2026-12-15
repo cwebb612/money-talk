@@ -10,9 +10,13 @@
  *   npx tsx scripts/seed-test-data.ts --confirm
  */
 
-import mongoose from "mongoose";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import * as schema from "../lib/db/schema";
+import { accounts, historyEntries } from "../lib/db/schema";
 
 // ─── Load .env ────────────────────────────────────────────────────────────────
 
@@ -37,9 +41,12 @@ loadEnvFile();
 
 // ─── Safety gate ─────────────────────────────────────────────────────────────
 
+function maskUrl(url: string): string {
+  return url.replace(/\/\/([^:/@]+):[^@]*@/, "//$1:****@");
+}
+
 if (!process.argv.includes("--confirm")) {
-  const url = process.env.MONGO_URL ?? "(not set)";
-  const db = process.env.MONGO_DB_NAME ?? "(not set)";
+  const url = process.env.DATABASE_URL ? maskUrl(process.env.DATABASE_URL) : "(not set)";
   console.error(`
 ╔══════════════════════════════════════════════════════════════╗
 ║       ⚠  DESTRUCTIVE OPERATION — READ CAREFULLY  ⚠          ║
@@ -48,8 +55,7 @@ if (!process.argv.includes("--confirm")) {
 This script PERMANENTLY DELETES all accounts and history data,
 then replaces them with synthetic test fixtures.
 
-  MONGO_URL:     ${url}
-  MONGO_DB_NAME: ${db}
+  DATABASE_URL: ${url}
 
 If this is your production database, stop immediately.
 
@@ -58,11 +64,6 @@ Re-run with --confirm only against a test or dev database:
 `);
   process.exit(1);
 }
-
-// ─── Models ───────────────────────────────────────────────────────────────────
-
-import Account from "../lib/db/models/account";
-import HistoryEntry from "../lib/db/models/historyEntry";
 
 // ─── Deterministic PRNG (LCG) ────────────────────────────────────────────────
 
@@ -225,21 +226,13 @@ function generateCreditCardValues(): number[] {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const MONGO_URL = process.env.MONGO_URL;
-  const MONGO_DB_NAME = process.env.MONGO_DB_NAME;
+  const DATABASE_URL = process.env.DATABASE_URL;
+  if (!DATABASE_URL) throw new Error("DATABASE_URL is not set");
 
-  if (!MONGO_URL) throw new Error("MONGO_URL is not set");
-  if (!MONGO_DB_NAME) throw new Error("MONGO_DB_NAME is not set");
-
-  console.log(`Connecting to ${MONGO_URL} / ${MONGO_DB_NAME} ...`);
-  await mongoose.connect(MONGO_URL, { dbName: MONGO_DB_NAME });
-  console.log("Connected.\n");
-
-  const [{ deletedCount: da }, { deletedCount: dact }] = await Promise.all([
-    Account.deleteMany({}),
-    HistoryEntry.deleteMany({}),
-  ]);
-  console.log(`Cleared ${da} account(s) and ${dact} history record(s).`);
+  console.log(`Connecting to ${maskUrl(DATABASE_URL)} ...`);
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const db = drizzle({ client: pool, schema });
+  await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
 
   const dates = generateMonthlyDates(); // 78 entries
   const lastIdx = dates.length - 1;
@@ -296,117 +289,64 @@ async function main(): Promise<void> {
     );
   }
 
-  // ── Create accounts ─────────────────────────────────────────────────────────
-
-  const [checking, hysa, fidelity, vanguard, robinhood, mortgage, creditCard, carLoan] =
-    await Promise.all([
-      Account.create({
-        name: "Chase Checking",
-        type: "cash",
-        balance: checkingVals[lastIdx],
-        currentValue: checkingVals[lastIdx],
-        holdings: [],
-      }),
-      Account.create({
-        name: "Marcus High-Yield Savings",
-        type: "cash",
-        balance: hysaVals[lastIdx],
-        currentValue: hysaVals[lastIdx],
-        holdings: [],
-      }),
-      Account.create({
-        name: "Fidelity Brokerage",
-        type: "investment",
-        currentValue: investmentValueAt(investmentDefs[0], lastIdx),
-        holdings: investmentDefs[0].holdings.map((h) => ({
-          ticker: h.ticker,
-          quantity: h.quantity,
-          pricePerUnit: parseFloat(prices[h.ticker][lastIdx].toFixed(2)),
-        })),
-      }),
-      Account.create({
-        name: "Vanguard Roth IRA",
-        type: "investment",
-        currentValue: investmentValueAt(investmentDefs[1], lastIdx),
-        holdings: investmentDefs[1].holdings.map((h) => ({
-          ticker: h.ticker,
-          quantity: h.quantity,
-          pricePerUnit: parseFloat(prices[h.ticker][lastIdx].toFixed(2)),
-        })),
-      }),
-      Account.create({
-        name: "Robinhood",
-        type: "investment",
-        currentValue: investmentValueAt(investmentDefs[2], lastIdx),
-        holdings: investmentDefs[2].holdings.map((h) => ({
-          ticker: h.ticker,
-          quantity: h.quantity,
-          pricePerUnit: parseFloat(prices[h.ticker][lastIdx].toFixed(2)),
-        })),
-      }),
-      Account.create({
-        name: "Chase Mortgage",
-        type: "liability",
-        balance: mortgageVals[lastIdx],
-        currentValue: mortgageVals[lastIdx],
-        holdings: [],
-      }),
-      Account.create({
-        name: "Chase Freedom Unlimited",
-        type: "liability",
-        balance: creditCardVals[lastIdx],
-        currentValue: creditCardVals[lastIdx],
-        holdings: [],
-      }),
-      Account.create({
-        name: "Honda Civic Loan",
-        type: "liability",
-        balance: carLoanVals[lastIdx],
-        currentValue: carLoanVals[lastIdx],
-        holdings: [],
-      }),
-    ]);
-
-  console.log("Created 8 accounts.");
-
-  const accountsByDef = [
-    { def: investmentDefs[0], doc: fidelity },
-    { def: investmentDefs[1], doc: vanguard },
-    { def: investmentDefs[2], doc: robinhood },
+  const accountDefs: { key: string; name: string; type: "cash" | "investment" | "liability" }[] = [
+    { key: "checking", name: "Chase Checking", type: "cash" },
+    { key: "hysa", name: "Marcus High-Yield Savings", type: "cash" },
+    { key: "fidelity", name: investmentDefs[0].name, type: "investment" },
+    { key: "vanguard", name: investmentDefs[1].name, type: "investment" },
+    { key: "robinhood", name: investmentDefs[2].name, type: "investment" },
+    { key: "mortgage", name: "Chase Mortgage", type: "liability" },
+    { key: "creditCard", name: "Chase Freedom Unlimited", type: "liability" },
+    { key: "carLoan", name: "Honda Civic Loan", type: "liability" },
   ];
 
-  // ── Generate history records ────────────────────────────────────────────────
+  const historyCount = await db.transaction(async (tx) => {
+    const cleared = await tx.delete(accounts).returning({ id: accounts.id });
+    console.log(`Cleared ${cleared.length} account(s) and their history.`);
 
-  const historyDocs: object[] = [];
+    const created = await tx
+      .insert(accounts)
+      .values(accountDefs.map(({ name, type }) => ({ name, type })))
+      .returning({ id: accounts.id, name: accounts.name });
+    const idOf = (key: string) => created.find((row) => row.name === accountDefs.find((def) => def.key === key)!.name)!.id;
+    console.log(`Created ${created.length} accounts.`);
 
-  for (let i = 0; i < dates.length; i++) {
-    const date = dates[i];
-    const recordedAt = new Date(date + "T12:00:00Z");
+    const cashSeries: [string, number[]][] = [
+      ["checking", checkingVals],
+      ["hysa", hysaVals],
+      ["mortgage", mortgageVals],
+      ["creditCard", creditCardVals],
+      ["carLoan", carLoanVals],
+    ];
+    const investmentKeys = ["fidelity", "vanguard", "robinhood"];
 
-    historyDocs.push(
-      { accountId: checking._id,   value: checkingVals[i],   holdings: [], date, recordedAt },
-      { accountId: hysa._id,       value: hysaVals[i],       holdings: [], date, recordedAt },
-      { accountId: mortgage._id,   value: mortgageVals[i],   holdings: [], date, recordedAt },
-      { accountId: creditCard._id, value: creditCardVals[i], holdings: [], date, recordedAt },
-      { accountId: carLoan._id,    value: carLoanVals[i],    holdings: [], date, recordedAt },
-    );
+    const rows: (typeof historyEntries.$inferInsert)[] = [];
+    for (let i = 0; i < dates.length; i++) {
+      const date = dates[i];
+      const recordedAt = new Date(date + "T12:00:00Z");
 
-    for (const { def, doc } of accountsByDef) {
-      const holdingSnaps = def.holdings.map((h) => ({
-        ticker: h.ticker,
-        quantity: h.quantity,
-        pricePerUnit: parseFloat(prices[h.ticker][i].toFixed(2)),
-      }));
-      const value = holdingSnaps.reduce((sum, h) => sum + h.quantity * h.pricePerUnit, 0);
-      historyDocs.push({ accountId: doc._id, value, holdings: holdingSnaps, date, recordedAt });
+      for (const [key, values] of cashSeries) {
+        rows.push({ accountId: idOf(key), value: values[i], holdings: [], date, recordedAt });
+      }
+
+      investmentDefs.forEach((def, index) => {
+        const holdingSnaps = def.holdings.map((h) => ({
+          ticker: h.ticker,
+          quantity: h.quantity,
+          pricePerUnit: parseFloat(prices[h.ticker][i].toFixed(2)),
+        }));
+        const value = holdingSnaps.reduce((sum, h) => sum + h.quantity * h.pricePerUnit, 0);
+        rows.push({ accountId: idOf(investmentKeys[index]), value, holdings: holdingSnaps, date, recordedAt });
+      });
     }
-  }
 
-  await HistoryEntry.insertMany(historyDocs);
-  console.log(
-    `Inserted ${historyDocs.length} history records ` +
-    `(${dates.length} months × 8 accounts).`
-  );
+    for (let i = 0; i < rows.length; i += 500) {
+      await tx.insert(historyEntries).values(rows.slice(i, i + 500));
+    }
+    return rows.length;
+  });
+
+  console.log(`Inserted ${historyCount} history records (${dates.length} months × 8 accounts).`);
 
   // ── Summary ──────────────────────────────────────────────────────────────────
 
@@ -440,7 +380,7 @@ Final snapshot (${dates[lastIdx]}):
   Net worth                   ${fmt(totalAssets - totalLiabilities)}
 `);
 
-  await mongoose.disconnect();
+  await pool.end();
   console.log("Done.");
 }
 

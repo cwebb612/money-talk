@@ -1,21 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { forbidden, getSessionUser, unauthorized } from "../../../lib/auth/currentUser";
-import connect from "../../../lib/db/mongodb";
-import User from "../../../lib/db/models/user";
+import connect from "../../../lib/db/postgres";
+import { users } from "../../../lib/db/schema";
 import { hashPassword } from "../../../lib/auth/password";
 import { validatePassword, validateUsername } from "../../../lib/auth/passwordPolicy";
-import { isUserRole, toUserDTO, usernameTaken } from "../../../lib/db/userQueries";
+import {
+  USERNAME_TAKEN,
+  isUserRole,
+  isUsernameConflict,
+  listUsers,
+  toUserDTO,
+  usernameTaken,
+} from "../../../lib/db/userQueries";
 
 export async function GET() {
   const current = await getSessionUser();
   if (!current) return unauthorized();
 
-  const users = await User.find().sort({ createdAt: 1 }).lean();
-
   return NextResponse.json({
     currentUserId: current.id,
     currentUserRole: current.role,
-    users: users.map(toUserDTO),
+    users: (await listUsers()).map(toUserDTO),
   });
 }
 
@@ -35,13 +40,15 @@ export async function POST(request: NextRequest) {
   const role = body.role ?? "member";
   if (!isUserRole(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
 
-  await connect();
-  if (await usernameTaken(username)) {
-    return NextResponse.json({ error: "Username already taken" }, { status: 409 });
-  }
+  if (await usernameTaken(username)) return NextResponse.json({ error: USERNAME_TAKEN }, { status: 409 });
 
   const passwordHash = await hashPassword(body.password);
-  const user = await User.create({ username, passwordHash, role, passwordChangedAt: new Date() });
-
-  return NextResponse.json(toUserDTO(user), { status: 201 });
+  const db = await connect();
+  try {
+    const [user] = await db.insert(users).values({ username, passwordHash, role, passwordChangedAt: new Date() }).returning();
+    return NextResponse.json(toUserDTO(user), { status: 201 });
+  } catch (error) {
+    if (isUsernameConflict(error)) return NextResponse.json({ error: USERNAME_TAKEN }, { status: 409 });
+    throw error;
+  }
 }

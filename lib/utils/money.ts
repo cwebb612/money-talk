@@ -1,15 +1,14 @@
-import { IAccount, IHolding } from "../db/models/account";
+import { AccountType, Holding } from "../types/account";
 
-export function calculateAccountValue(
-  account: Pick<IAccount, "type" | "balance" | "holdings">
-): number {
+export function calculateAccountValue(account: {
+  type: AccountType;
+  balance?: number | null;
+  holdings?: Holding[] | null;
+}): number {
   if (account.type === "cash" || account.type === "liability") {
     return account.balance ?? 0;
   }
-  return (account.holdings ?? []).reduce(
-    (sum: number, h: IHolding) => sum + h.quantity * h.pricePerUnit,
-    0
-  );
+  return (account.holdings ?? []).reduce((sum, h) => sum + h.quantity * h.pricePerUnit, 0);
 }
 
 export function formatUSD(value: number): string {

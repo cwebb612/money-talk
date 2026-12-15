@@ -5,7 +5,7 @@ import Badge from "../ui/Badge";
 import IconButton from "../ui/IconButton";
 import { ACCOUNT_TYPE_LABELS } from "../accounts/accountTypes";
 import { formatDate } from "../../lib/utils/format";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 import { formatUSD } from "../../lib/utils/money";
 
 interface HistoryListItemProps {

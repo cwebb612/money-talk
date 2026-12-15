@@ -10,7 +10,7 @@ import SegmentedControl from "../ui/SegmentedControl";
 import Textarea from "../ui/Textarea";
 import { ACCOUNT_TYPE_OPTIONS } from "./accountTypes";
 import HoldingsEditor, { Holding } from "./HoldingsEditor";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 import { parseNumeric, formatNumeric } from "../../lib/utils/money";
 import { NOTE_MAX_LENGTH } from "../../lib/utils/notes";
 

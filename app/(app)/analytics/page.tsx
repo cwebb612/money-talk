@@ -1,9 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import connect from "../../../lib/db/mongodb";
 import { requirePageUser } from "../../../lib/auth/currentUser";
-import Account from "../../../lib/db/models/account";
-import HistoryEntry from "../../../lib/db/models/historyEntry";
+import { listAccounts } from "../../../lib/db/accountQueries";
+import { allHistoryValues } from "../../../lib/db/historyQueries";
 import TrendsCard from "../../../components/analytics/TrendsCard";
 import GrowthCalculatorCard from "../../../components/analytics/growth/GrowthCalculatorCard";
 import MonthlyChangeCard from "../../../components/analytics/MonthlyChangeCard";
@@ -14,28 +13,22 @@ import PageHeader from "../../../components/ui/PageHeader";
 import { PageContainer, DashboardGrid, GridModule } from "../../../components/ui/DashboardGrid";
 
 async function getAnalyticsData() {
-  await connect();
+  const [accounts, historyEntries] = await Promise.all([listAccounts(), allHistoryValues()]);
 
-  const accounts = await Account.find().lean();
-  const historyEntries = await HistoryEntry.find().sort({ recordedAt: 1 }).lean();
-
-  const accountTypes = new Map(accounts.map((a) => [a._id.toString(), a.type]));
+  const accountTypes = new Map(accounts.map((a) => [a._id, a.type]));
   const chartData = buildNetWorthSeries(historyEntries, accountTypes);
   const assetLiabilitySeries = buildAssetLiabilitySeries(historyEntries, accountTypes);
 
-  // Per-account history
   const accountHistoryMap = new Map<string, { date: string; value: number }[]>();
   for (const entry of historyEntries) {
-    const id = entry.accountId.toString();
-    if (!accountHistoryMap.has(id)) accountHistoryMap.set(id, []);
-    accountHistoryMap.get(id)!.push({ date: entry.date, value: entry.value });
+    accountHistoryMap.set(entry.accountId, [...(accountHistoryMap.get(entry.accountId) ?? []), { date: entry.date, value: entry.value }]);
   }
 
   const accountData = accounts.map((a) => ({
-    id: a._id.toString(),
+    id: a._id,
     name: a.name,
     type: a.type as string,
-    history: accountHistoryMap.get(a._id.toString()) ?? [],
+    history: accountHistoryMap.get(a._id) ?? [],
   }));
 
   return { chartData, accountData, assetLiabilitySeries, totals: currentTotals(accounts) };

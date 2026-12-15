@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "crypto";
 import { NextRequest } from "next/server";
-import connect from "../db/mongodb";
-import ApiKey from "../db/models/apiKey";
-import User from "../db/models/user";
+import { eq } from "drizzle-orm";
+import connect from "../db/postgres";
+import { apiKeys } from "../db/schema";
 
 const KEY_PATTERN = /^mt_[0-9a-f]{64}$/;
 
@@ -26,13 +26,11 @@ export async function validateApiKey(request: NextRequest): Promise<string | nul
   const key = request.headers.get("X-API-Key");
   if (!key || !isWellFormedApiKey(key)) return null;
 
-  await connect();
-  const apiKey = await ApiKey.findOneAndUpdate(
-    { keyHash: hashApiKey(key) },
-    { lastUsedAt: new Date() }
-  ).lean();
-  if (!apiKey) return null;
-
-  const owner = await User.exists({ _id: apiKey.userId });
-  return owner ? apiKey.userId.toString() : null;
+  const db = await connect();
+  const [apiKey] = await db
+    .update(apiKeys)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(apiKeys.keyHash, hashApiKey(key)))
+    .returning({ userId: apiKeys.userId });
+  return apiKey?.userId ?? null;
 }

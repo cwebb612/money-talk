@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { getSessionUserId } from "../../../../lib/auth/currentUser";
-import connect from "../../../../lib/db/mongodb";
-import Goal from "../../../../lib/db/models/goal";
-import { goalDocFields, goalStart, prepareGoalFields, toGoalDTO } from "../../../../lib/db/goalQueries";
+import { deleteGoal, findGoal, goalColumns, goalStart, prepareGoalFields, updateGoal } from "../../../../lib/db/goalQueries";
+import { isUuid } from "../../../../lib/utils/ids";
 import { GOAL_STATUSES, GoalFields, GoalStatus, goalFieldsOf, validateGoalFields } from "../../../../lib/utils/goals";
 import { todayString } from "../../../../lib/utils/filters";
 
@@ -27,19 +25,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
 
   const body = await request.json().catch(() => ({}));
   if (body.status !== undefined && !GOAL_STATUSES.includes(body.status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
 
-  await connect();
-  const existing = await Goal.findById(id).lean();
-  if (!existing) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
-  const goal = toGoalDTO(existing);
+  const goal = await findGoal(id);
+  if (!goal) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
 
-  const update: Record<string, unknown> = {};
+  const update: Parameters<typeof updateGoal>[1] = {};
+  let accountIds: string[] | undefined;
   const edits = EDITABLE_KEYS.filter((key) => body[key] !== undefined);
 
   if (edits.length > 0) {
@@ -54,7 +51,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const start = await goalStart(fields, prepared.accounts, goal);
     if ("error" in start) return NextResponse.json({ error: start.error }, { status: start.status });
 
-    Object.assign(update, goalDocFields(fields, prepared.direction), start);
+    Object.assign(update, goalColumns(fields, prepared.direction, start));
+    accountIds = fields.accountIds;
   }
 
   if (body.status !== undefined) {
@@ -63,9 +61,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     update.achievedAt = status === "achieved" ? goal.achievedAt ?? todayString() : null;
   }
 
-  const updated = await Goal.findByIdAndUpdate(id, update, { returnDocument: "after", runValidators: true }).lean();
+  const updated = await updateGoal(id, update, accountIds);
   if (!updated) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
-  return NextResponse.json(toGoalDTO(updated));
+  return NextResponse.json(updated);
 }
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -73,11 +71,8 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
-
-  await connect();
-  const result = await Goal.deleteOne({ _id: id });
-  if (result.deletedCount === 0) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+  if (!(await deleteGoal(id))) return NextResponse.json({ error: "Goal not found" }, { status: 404 });
 
   return NextResponse.json({ ok: true });
 }

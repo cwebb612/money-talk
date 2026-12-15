@@ -1,4 +1,4 @@
-import { buildAssetLiabilitySeries, buildNetWorthSeries } from "../../lib/utils/netWorth";
+import { buildAssetLiabilitySeries, buildNetWorthSeries, sliceSeries } from "../../lib/utils/netWorth";
 
 const accountTypes = new Map([
   ["checking", "cash"],
@@ -55,5 +55,36 @@ describe("buildNetWorthSeries", () => {
       { date: "2026-09-01", value: 600 },
       { date: "2026-10-01", value: 1100 },
     ]);
+  });
+});
+
+describe("sliceSeries", () => {
+  const types = new Map([
+    ["a", "cash"],
+    ["b", "cash"],
+  ]);
+  const series = buildNetWorthSeries(
+    [
+      { date: "2025-01-01", accountId: "a", value: 100 },
+      { date: "2025-01-01", accountId: "b", value: 50 },
+      { date: "2025-02-01", accountId: "a", value: 120 },
+      { date: "2025-03-01", accountId: "a", value: 130 },
+    ],
+    types
+  );
+
+  it("keeps the carried-forward value of an account with no entry inside the range", () => {
+    expect(sliceSeries(series, "2025-02-01", null)).toEqual([
+      { date: "2025-02-01", value: 170 },
+      { date: "2025-03-01", value: 180 },
+    ]);
+  });
+
+  it("limits the series to both ends of the range", () => {
+    expect(sliceSeries(series, "2025-01-15", "2025-02-15")).toEqual([{ date: "2025-02-01", value: 170 }]);
+  });
+
+  it("returns the full series without limits", () => {
+    expect(sliceSeries(series)).toHaveLength(3);
   });
 });
