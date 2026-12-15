@@ -37,6 +37,7 @@ Phases 1 to 3 are built on the branch `postgres-migration`. Differences from the
 - An account `PUT` writes a history entry only when it has a balance or holdings. Holding rows with a blank ticker are dropped.
 - `scripts/seed-test-data.ts` applies the migrations before it writes, so it works on an empty database.
 - The util `scripts/migrate-mongo-to-postgres.ts` is in the repo (copied from section 6). `tsx` is a dev dependency.
+- The util also reads `.env` (`process.loadEnvFile`); shell values win. The code in section 6 does not show this.
 
 ## Contents
 
@@ -502,7 +503,7 @@ Save this as `scripts/migrate-mongo-to-postgres.ts`. Run it from a development m
 
 What it does:
 
-1. Reads `MONGO_URL`, `MONGO_DB_NAME` and `DATABASE_URL` from the environment only. It does not read `.env`, so it cannot pick up the development database by mistake. Load the values from a credential file with `set -a; . ./.env.migrate; set +a`.
+1. Reads `MONGO_URL`, `MONGO_DB_NAME` and `DATABASE_URL` from `.env` in the repo folder. A value set in the shell wins over `.env`, so `set -a; . ./.env.migrate; set +a` still works for the cutover. The util prints both targets (passwords masked) before it starts: check them every run.
 2. Applies the SQL files in `drizzle/` with `migrate()`. On an empty database this creates all tables. This step is not part of the data transaction, so a dry run also leaves the empty tables in place. That is harmless: the next run and the app find the migrations already applied.
 3. Stops if any target table has rows.
 4. Reads all 6 collections into memory. A personal finance app has at most some thousand documents. It sorts the history by `recordedAt`, then `_id`, the same order that the dashboard uses.

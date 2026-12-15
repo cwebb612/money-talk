@@ -136,7 +136,7 @@ docker compose up -d --build
 Version 2 uses PostgreSQL only. A one-time util, `scripts/migrate-mongo-to-postgres.ts`, creates the tables in an empty PostgreSQL database and copies all data from MongoDB. Run it from a checkout of the repo, not from the container. It never writes to MongoDB, and without `--confirm` it is a dry run.
 
 ```bash
-set -a; . ./.env.migrate; set +a          # MONGO_URL, MONGO_DB_NAME, DATABASE_URL
+# .env must have MONGO_URL, MONGO_DB_NAME and DATABASE_URL (a value set in the shell wins)
 npm run migrate:from-mongo -- --verbose   # dry run
 npm run migrate:from-mongo -- --confirm   # copy the data
 ```

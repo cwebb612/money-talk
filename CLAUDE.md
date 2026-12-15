@@ -28,7 +28,7 @@ npm run db:generate -- --name <change>   # writes a new SQL file in drizzle/; co
 
 ## One-time MongoDB to PostgreSQL util
 
-`scripts/migrate-mongo-to-postgres.ts` (`npm run migrate:from-mongo`) moves a v1 (MongoDB) install to PostgreSQL. It applies the migrations in `drizzle/`, refuses a target with rows, copies all data in one transaction, and compares the net worth series of both databases. Without `--confirm` it rolls back. It reads only `MONGO_URL`, `MONGO_DB_NAME` and `DATABASE_URL` from the environment, never `.env`. It is not part of the Docker image. The plan and runbook are in `docs/postgres-migration.md`.
+`scripts/migrate-mongo-to-postgres.ts` (`npm run migrate:from-mongo`) moves a v1 (MongoDB) install to PostgreSQL. It applies the migrations in `drizzle/`, refuses a target with rows, copies all data in one transaction, and compares the net worth series of both databases. Without `--confirm` it rolls back. It reads `MONGO_URL`, `MONGO_DB_NAME` and `DATABASE_URL` from `.env` in the repo folder; a value set in the shell wins over `.env`. It prints both targets (passwords masked) before it starts. It is not part of the Docker image. The plan and runbook are in `docs/postgres-migration.md`.
 
 ## Test data seed script
 

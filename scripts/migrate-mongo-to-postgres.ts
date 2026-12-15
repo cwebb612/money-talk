@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "crypto";
+import { existsSync } from "fs";
 import { join } from "path";
 import { Document, MongoClient } from "mongodb";
 import { Pool } from "pg";
@@ -32,10 +33,15 @@ interface Report {
 
 class Rollback extends Error {}
 
+function loadEnvFile(): void {
+  const envPath = join(process.cwd(), ".env");
+  if (existsSync(envPath)) process.loadEnvFile(envPath);
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
-    console.error(`${name} is not set. Load the credential file first: set -a; . ./.env.migrate; set +a`);
+    console.error(`${name} is not set. Add it to .env in the repo folder, or set it in the shell.`);
     process.exit(1);
   }
   return value;
@@ -345,6 +351,7 @@ function printNotices(reports: Record<string, Report>): void {
 }
 
 async function main() {
+  loadEnvFile();
   const mongoUrl = requireEnv("MONGO_URL");
   const mongoDbName = requireEnv("MONGO_DB_NAME");
   const databaseUrl = requireEnv("DATABASE_URL");
