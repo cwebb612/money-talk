@@ -37,7 +37,7 @@ yarn-error.log*
 # env files
 .env*
 !.env.example
-!.env.example.no-mongo
+!.env.example.external-db
 
 # vercel
 .vercel

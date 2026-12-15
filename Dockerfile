@@ -15,6 +15,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=builder /app/public ./public
+COPY --from=builder /app/drizzle ./drizzle
 USER node
 EXPOSE 3033
 CMD ["npm", "start"]

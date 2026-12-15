@@ -1,38 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "../../../../lib/auth/currentUser";
-import connect from "../../../../lib/db/mongodb";
-import HistoryEntry from "../../../../lib/db/models/historyEntry";
-import Account from "../../../../lib/db/models/account";
-import { buildNetWorthSeries } from "../../../../lib/utils/netWorth";
+import { netWorthSeries } from "../../../../lib/db/historyQueries";
+import { isDateString } from "../../../../lib/utils/filters";
 
 export async function GET(request: NextRequest) {
-  if (!(await getSessionUserId())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await getSessionUserId())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
   const from = searchParams.get("from");
   const to = searchParams.get("to");
-
-  await connect();
-
-  const matchStage: Record<string, unknown> = {};
-  if (from || to) {
-    const dateFilter: Record<string, Date> = {};
-    if (from) dateFilter.$gte = new Date(from);
-    if (to) dateFilter.$lte = new Date(to);
-    matchStage.recordedAt = dateFilter;
+  if ((from && !isDateString(from)) || (to && !isDateString(to))) {
+    return NextResponse.json({ error: "from and to must be YYYY-MM-DD" }, { status: 400 });
   }
 
-  const accounts = await Account.find().select("_id type").lean();
-  const accountTypes = new Map(
-    accounts.map((a) => [a._id.toString(), a.type])
-  );
-
-  const historyEntries = await HistoryEntry.find(matchStage)
-    .sort({ recordedAt: 1 })
-    .lean();
-
-  const result = buildNetWorthSeries(historyEntries, accountTypes);
-  return NextResponse.json(result);
+  return NextResponse.json(await netWorthSeries(from, to));
 }

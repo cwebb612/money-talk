@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { getSessionUserId } from "../../../lib/auth/currentUser";
-import connect from "../../../lib/db/mongodb";
-import Note from "../../../lib/db/models/note";
-import { accountExists, findNotes, findNoteById } from "../../../lib/db/noteQueries";
+import { accountExists, findNotes, findNoteById, insertNote } from "../../../lib/db/noteQueries";
+import { isUuid } from "../../../lib/utils/ids";
 import { validateNoteBody } from "../../../lib/utils/notes";
 import { isDateString } from "../../../lib/utils/filters";
 
@@ -12,11 +10,10 @@ export async function GET(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const accountId = request.nextUrl.searchParams.get("accountId") ?? undefined;
-  if (accountId && !Types.ObjectId.isValid(accountId)) {
+  if (accountId && !isUuid(accountId)) {
     return NextResponse.json({ error: "Invalid accountId" }, { status: 400 });
   }
 
-  await connect();
   return NextResponse.json(await findNotes({ accountId }));
 }
 
@@ -33,18 +30,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
   }
 
-  await connect();
-
   if (body.accountId != null && !(await accountExists(body.accountId))) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
-  const note = await Note.create({
+  const id = await insertNote({
     body: body.body.trim(),
     date: body.date ?? null,
     accountId: body.accountId ?? null,
-    authorId: new Types.ObjectId(userId),
+    authorId: userId,
   });
 
-  return NextResponse.json(await findNoteById(note._id.toString()), { status: 201 });
+  return NextResponse.json(await findNoteById(id), { status: 201 });
 }

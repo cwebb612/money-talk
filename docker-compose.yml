@@ -1,30 +1,34 @@
-  services:
-    mongo:
-      image: mongo:8
-      restart: unless-stopped
-      volumes:
-        - mongo_data:/data/db
-      environment:
-        - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
-        - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
-        - MONGO_INITDB_DATABASE=${MONGO_DB_NAME}
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    volumes:
+      - pg_data:/var/lib/postgresql
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 12
 
-    money-talk:
-      image: chartester/money-talk
-      restart: unless-stopped
-      security_opt:
-        - no-new-privileges:true
-      ports:
-        - "3033:3033"
-      depends_on:
-        - mongo
-      environment:
-        - MONGO_URL=mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@mongo:27017
-        - MONGO_DB_NAME=${MONGO_DB_NAME}
-        - JWT_SECRET=${JWT_SECRET}
-        - APP_USERNAME=${APP_USERNAME}
-        - APP_PASSWORD=${APP_PASSWORD}
-        - COOKIE_SECURE=${COOKIE_SECURE:-}
+  money-talk:
+    image: chartester/money-talk
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "3033:3033"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - JWT_SECRET=${JWT_SECRET}
+      - APP_USERNAME=${APP_USERNAME}
+      - APP_PASSWORD=${APP_PASSWORD}
+      - COOKIE_SECURE=${COOKIE_SECURE:-}
 
-  volumes:
-    mongo_data:
+volumes:
+  pg_data:

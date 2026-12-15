@@ -1,21 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { forbidden, getSessionUser, unauthorized } from "../../../../lib/auth/currentUser";
-import connect from "../../../../lib/db/mongodb";
-import User from "../../../../lib/db/models/user";
-import ApiKey from "../../../../lib/db/models/apiKey";
+import { eq } from "drizzle-orm";
+import connect from "../../../../lib/db/postgres";
+import { users } from "../../../../lib/db/schema";
+import { isUuid } from "../../../../lib/utils/ids";
 import { comparePassword, hashPassword } from "../../../../lib/auth/password";
 import { validatePassword, validateUsername } from "../../../../lib/auth/passwordPolicy";
 import { setSessionCookie, signToken } from "../../../../lib/auth/session";
 import { usernameKey } from "../../../../lib/auth/rateLimit";
 import { passwordAttempts } from "../../../../lib/auth/passwordAttempts";
 import {
+  USERNAME_TAKEN,
+  UserRow,
+  findUserById,
   isUserRole,
+  isUsernameConflict,
   otherAdminCount,
-  serializeUserChange,
   toUserDTO,
   usernameTaken,
 } from "../../../../lib/db/userQueries";
+import { serializeUserChange } from "../../../../lib/utils/serializeUserChange";
 
 const LAST_ADMIN_ERROR = "The household needs at least one admin";
 
@@ -31,7 +35,7 @@ function notFound(): NextResponse {
 
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return notFound();
+  if (!isUuid(id)) return notFound();
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return errorResponse("Invalid request");
@@ -41,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 
 export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return notFound();
+  if (!isUuid(id)) return notFound();
 
   return serializeUserChange(() => deleteUser(id));
 }
@@ -54,46 +58,62 @@ async function updateUser(request: NextRequest, id: string, body: Record<string,
   const isAdmin = current.role === "admin";
   if (!isSelf && !isAdmin) return forbidden("You can only change your own account");
 
-  await connect();
-  const user = await User.findById(id);
+  const user = await findUserById(id);
   if (!user) return notFound();
-  const storedUsername = user.username;
+
+  const changes: Partial<UserRow> = {};
+  let endSessions = false;
 
   const newUsername = typeof body.username === "string" ? body.username.trim() : body.username;
   if (newUsername !== undefined && newUsername !== user.username) {
     const usernameError = validateUsername(newUsername);
     if (usernameError) return errorResponse(usernameError);
-    if (await usernameTaken(newUsername as string, user._id)) return errorResponse("Username already taken", 409);
-    user.username = newUsername as string;
+    if (await usernameTaken(newUsername as string, user.id)) return errorResponse(USERNAME_TAKEN, 409);
+    changes.username = newUsername as string;
   }
 
   if (body.role !== undefined && body.role !== user.role) {
     if (!isAdmin) return forbidden("Only an admin can change roles");
     if (!isUserRole(body.role)) return errorResponse("Invalid role");
-    if (user.role === "admin" && (await otherAdminCount(user._id)) === 0) return errorResponse(LAST_ADMIN_ERROR);
-    user.role = body.role;
-    user.sessionVersion += 1;
+    if (user.role === "admin" && (await otherAdminCount(user.id)) === 0) return errorResponse(LAST_ADMIN_ERROR);
+    changes.role = body.role;
+    endSessions = true;
   }
 
   if (body.password !== undefined && body.password !== "") {
-    const passwordError = validatePassword(body.password, user.username);
+    const passwordError = validatePassword(body.password, changes.username ?? user.username);
     if (passwordError) return errorResponse(passwordError);
     if (isSelf) {
-      const passwordCheck = await checkCurrentPassword(body.currentPassword, storedUsername, user.passwordHash);
+      const passwordCheck = await checkCurrentPassword(body.currentPassword, user.username, user.passwordHash);
       if (passwordCheck) return passwordCheck;
     }
-    user.passwordHash = await hashPassword(body.password as string);
-    user.passwordChangedAt = new Date();
-    user.sessionVersion += 1;
+    changes.passwordHash = await hashPassword(body.password as string);
+    changes.passwordChangedAt = new Date();
+    endSessions = true;
   }
 
-  await user.save();
+  const updated = await saveUser(user, changes, endSessions);
+  if (!updated) return errorResponse(USERNAME_TAKEN, 409);
 
-  const response = NextResponse.json(toUserDTO(user));
-  if (isSelf && user.sessionVersion !== current.sessionVersion) {
-    setSessionCookie(response, await signToken({ userId: id, sv: user.sessionVersion }), request);
+  const response = NextResponse.json(toUserDTO(updated));
+  if (isSelf && updated.sessionVersion !== current.sessionVersion) {
+    setSessionCookie(response, await signToken({ userId: id, sv: updated.sessionVersion }), request);
   }
   return response;
+}
+
+async function saveUser(user: UserRow, changes: Partial<UserRow>, endSessions: boolean): Promise<UserRow | null> {
+  if (Object.keys(changes).length === 0) return user;
+
+  const db = await connect();
+  const sessionVersion = endSessions ? user.sessionVersion + 1 : user.sessionVersion;
+  try {
+    const [updated] = await db.update(users).set({ ...changes, sessionVersion }).where(eq(users.id, user.id)).returning();
+    return updated;
+  } catch (error) {
+    if (isUsernameConflict(error)) return null;
+    throw error;
+  }
 }
 
 async function deleteUser(id: string): Promise<NextResponse> {
@@ -102,13 +122,12 @@ async function deleteUser(id: string): Promise<NextResponse> {
   if (current.role !== "admin") return forbidden();
   if (id === current.id) return errorResponse("Cannot delete your own account");
 
-  await connect();
-  const user = await User.findById(id).select("role").lean();
+  const user = await findUserById(id);
   if (!user) return notFound();
-  if (user.role === "admin" && (await otherAdminCount(user._id)) === 0) return errorResponse(LAST_ADMIN_ERROR);
+  if (user.role === "admin" && (await otherAdminCount(user.id)) === 0) return errorResponse(LAST_ADMIN_ERROR);
 
-  await User.deleteOne({ _id: user._id });
-  await ApiKey.deleteMany({ userId: user._id });
+  const db = await connect();
+  await db.delete(users).where(eq(users.id, user.id));
 
   return new NextResponse(null, { status: 204 });
 }

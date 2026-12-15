@@ -83,7 +83,7 @@ export const getApiDocs = async () => {
                 name: "id",
                 in: "path",
                 required: true,
-                schema: { type: "string" },
+                schema: { type: "string", format: "uuid" },
                 description: "Account ID from GET /api/v1/accounts",
               },
             ],
@@ -122,13 +122,14 @@ export const getApiDocs = async () => {
                 name: "from",
                 in: "query",
                 schema: { type: "string", format: "date" },
-                description: "Filter results on or after this date (e.g. 2025-01-01)",
+                description:
+                  "Return points on or after this calendar date (e.g. 2025-01-01). Each point still includes every account's latest value, also from entries before this date.",
               },
               {
                 name: "to",
                 in: "query",
                 schema: { type: "string", format: "date" },
-                description: "Filter results on or before this date",
+                description: "Return points on or before this calendar date",
               },
             ],
             responses: {
@@ -244,7 +245,7 @@ export const getApiDocs = async () => {
                 name: "id",
                 in: "path",
                 required: true,
-                schema: { type: "string" },
+                schema: { type: "string", format: "uuid" },
                 description: "Key ID from GET /api/keys",
               },
             ],
@@ -301,7 +302,7 @@ export const getApiDocs = async () => {
           Account: {
             type: "object",
             properties: {
-              id: { type: "string", example: "abc123" },
+              id: { type: "string", format: "uuid", example: "3f2b8c4e-9a1d-4e7f-b6c5-0d8e2a1f4b9c" },
               name: { type: "string", example: "Checking" },
               type: {
                 type: "string",
@@ -320,6 +321,13 @@ export const getApiDocs = async () => {
               },
               createdAt: { type: "string", format: "date-time" },
               updatedAt: { type: "string", format: "date-time" },
+              lastUpdated: {
+                type: "string",
+                format: "date",
+                nullable: true,
+                example: "2025-03-16",
+                description: "Date of the newest history entry. The current value comes from this entry.",
+              },
             },
             required: [
               "id",
@@ -333,7 +341,7 @@ export const getApiDocs = async () => {
           ApiKey: {
             type: "object",
             properties: {
-              _id: { type: "string", example: "key123" },
+              _id: { type: "string", format: "uuid", example: "8d0c6a52-1b7e-4c39-a2f4-5e9b3d7c1a08" },
               name: { type: "string", example: "Home automation" },
               prefix: { type: "string", example: "mt_a1b2c3d4" },
               createdAt: { type: "string", format: "date-time" },

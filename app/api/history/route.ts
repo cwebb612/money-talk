@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { getSessionUserId } from "../../../lib/auth/currentUser";
-import connect from "../../../lib/db/mongodb";
-import HistoryEntry from "../../../lib/db/models/historyEntry";
-import Account from "../../../lib/db/models/account";
+import { listHistory } from "../../../lib/db/historyQueries";
 import { isDateString } from "../../../lib/utils/filters";
+import { isUuid } from "../../../lib/utils/ids";
 
 export async function GET(request: NextRequest) {
   const userId = await getSessionUserId();
@@ -12,54 +10,14 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const limit = Math.min(Math.max(Number(searchParams.get("limit")) || 50, 1), 200);
-  const skip = Math.max(Number(searchParams.get("skip")) || 0, 0);
-  const accountId = searchParams.get("accountId");
-  const from = searchParams.get("from");
-  const direction = searchParams.get("sort") === "oldest" ? 1 : -1;
+  const skip = Math.max(Math.floor(Number(searchParams.get("skip"))) || 0, 0);
+  const accountId = searchParams.get("accountId") || undefined;
+  const from = searchParams.get("from") || undefined;
 
-  if (accountId && !Types.ObjectId.isValid(accountId)) {
-    return NextResponse.json({ error: "Invalid accountId" }, { status: 400 });
-  }
-  if (from && !isDateString(from)) {
-    return NextResponse.json({ error: "from must be YYYY-MM-DD" }, { status: 400 });
-  }
+  if (accountId && !isUuid(accountId)) return NextResponse.json({ error: "Invalid accountId" }, { status: 400 });
+  if (from && !isDateString(from)) return NextResponse.json({ error: "from must be YYYY-MM-DD" }, { status: 400 });
 
-  const query: Record<string, unknown> = {};
-  if (accountId) query.accountId = new Types.ObjectId(accountId);
-  if (from) query.date = { $gte: from };
-
-  await connect();
-
-  const accounts = await Account.find().select("_id name type").lean();
-  const accountsById = new Map(
-    accounts.map((a) => [a._id.toString(), { name: a.name, type: a.type }])
+  return NextResponse.json(
+    await listHistory({ accountId, from, newestFirst: searchParams.get("sort") !== "oldest", skip, limit })
   );
-
-  const historyEntries = await HistoryEntry.find(query)
-    .sort({ date: direction, recordedAt: direction, _id: direction })
-    .skip(skip)
-    .limit(limit + 1)
-    .lean();
-
-  const hasMore = historyEntries.length > limit;
-  const page = historyEntries.slice(0, limit);
-
-  const items = page
-    .map((a) => {
-      const account = accountsById.get(a.accountId.toString());
-      if (!account) return null;
-      return {
-        _id: a._id.toString(),
-        accountId: a.accountId.toString(),
-        accountName: account.name,
-        accountType: account.type,
-        value: a.value,
-        holdings: a.holdings,
-        date: a.date,
-        recordedAt: a.recordedAt,
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null);
-
-  return NextResponse.json({ items, hasMore });
 }

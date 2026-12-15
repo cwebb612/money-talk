@@ -5,7 +5,7 @@ import Card, { CardTitle } from "../ui/Card";
 import TextButton from "../ui/TextButton";
 import HistoryListItem from "../history/HistoryListItem";
 import HistoryEditDrawer, { EditableHistoryEntry } from "../history/HistoryEditDrawer";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 
 type AccountHistoryEntry = Omit<EditableHistoryEntry, "accountType">;
 

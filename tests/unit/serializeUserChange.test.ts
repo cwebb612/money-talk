@@ -1,4 +1,4 @@
-import { serializeUserChange } from "../../lib/db/userQueries";
+import { serializeUserChange } from "../../lib/utils/serializeUserChange";
 
 describe("serializeUserChange", () => {
   it("runs changes one at a time, in order", async () => {

@@ -29,10 +29,11 @@
  *               $ref: '#/components/schemas/Error'
  */
 import { NextRequest, NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
 import { getSessionUserId } from "../../../../lib/auth/currentUser";
-import connect from "../../../../lib/db/mongodb";
-import ApiKey from "../../../../lib/db/models/apiKey";
-import { Types } from "mongoose";
+import connect from "../../../../lib/db/postgres";
+import { apiKeys } from "../../../../lib/db/schema";
+import { isUuid } from "../../../../lib/utils/ids";
 
 export async function DELETE(
   _request: NextRequest,
@@ -42,17 +43,14 @@ export async function DELETE(
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await connect();
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const result = await ApiKey.deleteOne({
-    _id: new Types.ObjectId(id),
-    userId: new Types.ObjectId(userId),
-  });
+  const db = await connect();
+  const deleted = await db
+    .delete(apiKeys)
+    .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId)))
+    .returning({ id: apiKeys.id });
 
-  if (result.deletedCount === 0) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
+  if (deleted.length === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return new NextResponse(null, { status: 204 });
 }

@@ -5,7 +5,7 @@ import Button from "../ui/Button";
 import Card, { CardTitle } from "../ui/Card";
 import IconButton from "../ui/IconButton";
 import AccountForm, { AccountFormData } from "./AccountForm";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 import { X } from "lucide-react";
 
 interface ReconcileAccount {

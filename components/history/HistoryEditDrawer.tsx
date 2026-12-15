@@ -8,7 +8,7 @@ import Field from "../ui/Field";
 import FormError from "../ui/FormError";
 import Input from "../ui/Input";
 import HoldingsEditor, { Holding } from "../accounts/HoldingsEditor";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 import { parseNumeric, formatNumeric } from "../../lib/utils/money";
 
 export interface EditableHistoryEntry {

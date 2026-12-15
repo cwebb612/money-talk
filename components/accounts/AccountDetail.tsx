@@ -6,7 +6,7 @@ import ExternalLink from "../ui/ExternalLink";
 import NetWorthChart from "../dashboard/NetWorthChart";
 import LastUpdated from "./LastUpdated";
 import { ACCOUNT_TYPE_LABELS } from "./accountTypes";
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 import { formatUSD } from "../../lib/utils/money";
 import { NoteDTO } from "../../lib/utils/notes";
 import { isHttpUrl } from "../../lib/utils/url";

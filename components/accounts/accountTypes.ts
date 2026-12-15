@@ -1,4 +1,4 @@
-import { AccountType } from "../../lib/db/models/account";
+import { AccountType } from "../../lib/types/account";
 
 export interface AccountSummary {
   _id: string;

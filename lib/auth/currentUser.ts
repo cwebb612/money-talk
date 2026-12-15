@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { redirect } from "next/navigation";
-import { Types } from "mongoose";
-import connect from "../db/mongodb";
-import User, { UserRole } from "../db/models/user";
+import { eq } from "drizzle-orm";
+import connect from "../db/postgres";
+import { users } from "../db/schema";
+import { isUuid } from "../utils/ids";
+import { UserRole } from "./roles";
 import { SESSION_COOKIE, verifyToken } from "./session";
 
 export interface SessionUser {
@@ -18,18 +20,17 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!token) return null;
 
   const claims = await verifyToken(token);
-  if (!claims || !Types.ObjectId.isValid(claims.userId)) return null;
+  if (!claims || !isUuid(claims.userId)) return null;
 
-  await connect();
-  const user = await User.findById(claims.userId).select("username role sessionVersion").lean();
-  if (!user || (user.sessionVersion ?? 0) !== claims.sv) return null;
+  const db = await connect();
+  const [user] = await db
+    .select({ id: users.id, username: users.username, role: users.role, sessionVersion: users.sessionVersion })
+    .from(users)
+    .where(eq(users.id, claims.userId))
+    .limit(1);
+  if (!user || user.sessionVersion !== claims.sv) return null;
 
-  return {
-    id: user._id.toString(),
-    username: user.username,
-    role: user.role ?? "member",
-    sessionVersion: user.sessionVersion ?? 0,
-  };
+  return user;
 }
 
 export async function requirePageUser(): Promise<SessionUser> {

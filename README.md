@@ -18,9 +18,9 @@ A self-hosted personal finance dashboard for tracking net worth over time. Add y
 
 ## Quick Start
 
-### Option 1 — Bundled MongoDB (recommended)
+### Option 1 — Bundled PostgreSQL (recommended)
 
-The default `docker-compose.yml` spins up both the app and a MongoDB instance. This is the easiest way to get running.
+The default `docker-compose.yml` spins up both the app and a PostgreSQL 18 instance. This is the easiest way to get running.
 
 ```bash
 cp .env.example .env
@@ -30,23 +30,25 @@ docker compose up -d
 
 Open `http://localhost:3033` and sign in with your `APP_USERNAME` / `APP_PASSWORD`.
 
-### Option 2 — External MongoDB
+### Option 2 — External PostgreSQL
 
-If you already have a MongoDB instance running elsewhere, use `docker-compose.no-mongo.yml` and point it at your existing database.
+If you already have a PostgreSQL server running elsewhere, use `docker-compose.external-db.yml` and point it at an empty database on that server.
 
 ```bash
-cp .env.example.no-mongo .env
-# Fill in MONGO_URL and the rest of the values (see below)
-docker compose -f docker-compose.no-mongo.yml up -d
+cp .env.example.external-db .env
+# Fill in DATABASE_URL and the rest of the values (see below)
+docker compose -f docker-compose.external-db.yml up -d
 ```
+
+The app creates its tables on the first start.
 
 ### Option 3 — Local Build
 
-If you have the repo pulled down, and a MongoDB instance running elsewhere, use `docker-compose.local.yml` to build the repo itself instead of pulling the image from docker hub.
+If you have the repo pulled down, and a PostgreSQL server running elsewhere, use `docker-compose.local.yml` to build the repo itself instead of pulling the image from docker hub.
 
 ```bash
-cp .env.example.no-mongo .env
-# Fill in MONGO_URL and the rest of the values (see below)
+cp .env.example.external-db .env
+# Fill in DATABASE_URL and the rest of the values (see below)
 docker compose -f docker-compose.local.yml up -d --build
 ```
 
@@ -54,43 +56,41 @@ docker compose -f docker-compose.local.yml up -d --build
 
 ## Environment Variables
 
-### `.env` — default setup (bundled MongoDB)
+### `.env` — default setup (bundled PostgreSQL)
 
 Copy `.env.example` to `.env`.
 
 | Variable | Description |
 |---|---|
-| `MONGO_USERNAME` | MongoDB root username — created on first run |
-| `MONGO_PASSWORD` | MongoDB root password — created on first run |
-| `MONGO_DB_NAME` | Database name |
+| `POSTGRES_USER` | PostgreSQL user — created on first run |
+| `POSTGRES_PASSWORD` | PostgreSQL password — created on first run. Use letters and digits only |
+| `POSTGRES_DB` | Database name |
 | `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below. The app does not start without a real value |
 | `APP_USERNAME` | App login username |
 | `APP_PASSWORD` | First admin password — must meet the password policy (see **Users**); bcrypt-hashed, never stored plain |
 
 ```env
-MONGO_USERNAME=admin
-MONGO_PASSWORD=a-long-random-db-password
-MONGO_DB_NAME=moneytalk
+POSTGRES_USER=moneytalk
+POSTGRES_PASSWORD=aLongRandomDbPassword123
+POSTGRES_DB=moneytalk
 JWT_SECRET=<output of: openssl rand -base64 48>
 APP_USERNAME=admin
 APP_PASSWORD=Pick-A-Strong-Passw0rd
 ```
 
-### `.env` — external MongoDB setup
+### `.env` — external PostgreSQL setup
 
-Copy `.env.example.no-mongo` to `.env`.
+Copy `.env.example.external-db` to `.env`.
 
 | Variable | Description |
 |---|---|
-| `MONGO_URL` | Full connection string — `mongodb://USERNAME:PASSWORD@HOST:PORT` |
-| `MONGO_DB_NAME` | Database name — used as both target database and auth source |
+| `DATABASE_URL` | Full connection string — `postgres://USERNAME:PASSWORD@HOST:5432/DATABASE`. Use the server address, not `localhost`. Add `?sslmode=require` for TLS |
 | `JWT_SECRET` | Secret for signing session tokens — min 32 chars, see below. The app does not start without a real value |
 | `APP_USERNAME` | App login username |
 | `APP_PASSWORD` | First admin password — must meet the password policy (see **Users**); bcrypt-hashed, never stored plain |
 
 ```env
-MONGO_URL=mongodb://USERNAME:PASSWORD@HOST:PORT
-MONGO_DB_NAME=moneytalk
+DATABASE_URL=postgres://USERNAME:PASSWORD@HOST:5432/moneytalk
 JWT_SECRET=<output of: openssl rand -base64 48>
 APP_USERNAME=admin
 APP_PASSWORD=Pick-A-Strong-Passw0rd
@@ -113,14 +113,14 @@ Paste the output as your `JWT_SECRET`. Keep it private — anyone with this valu
 ## Docker Compose Commands
 
 ```bash
-# Default — bundled MongoDB
+# Default — bundled PostgreSQL
 docker compose up -d
 docker compose down
-docker compose down -v          # also deletes the MongoDB data volume
+docker compose down -v          # also deletes the PostgreSQL data volume
 
-# External MongoDB
-docker compose -f docker-compose.no-mongo.yml up -d
-docker compose -f docker-compose.no-mongo.yml down
+# External PostgreSQL
+docker compose -f docker-compose.external-db.yml up -d
+docker compose -f docker-compose.external-db.yml down
 
 # View logs
 docker compose logs -f money-talk
@@ -131,13 +131,29 @@ docker compose up -d --build
 
 ---
 
-## Local Development
+## Upgrading from v1 (MongoDB)
 
-Requires Node.js 22+ and a running MongoDB instance.
+Version 2 uses PostgreSQL only. A one-time util, `scripts/migrate-mongo-to-postgres.ts`, creates the tables in an empty PostgreSQL database and copies all data from MongoDB. Run it from a checkout of the repo, not from the container. It never writes to MongoDB, and without `--confirm` it is a dry run.
 
 ```bash
-cp .env.example.no-mongo .env
-# Edit .env — set MONGO_URL to your local MongoDB
+set -a; . ./.env.migrate; set +a          # MONGO_URL, MONGO_DB_NAME, DATABASE_URL
+npm run migrate:from-mongo -- --verbose   # dry run
+npm run migrate:from-mongo -- --confirm   # copy the data
+```
+
+Do not start the new app before the util: the app creates an admin user, and the util needs empty tables. The full runbook, including the rollback, is in `docs/postgres-migration.md`.
+
+---
+
+## Local Development
+
+Requires Node.js 22+ and a running PostgreSQL server.
+
+```bash
+docker run -d --name mt-pg -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=mt -e POSTGRES_PASSWORD=mt -e POSTGRES_DB=moneytalk postgres:18
+cp .env.example.external-db .env
+# Edit .env — set DATABASE_URL=postgres://mt:mt@127.0.0.1:5432/moneytalk
 
 npm install
 npm run dev        # http://localhost:3033
@@ -210,12 +226,12 @@ To change your own password, you must enter your current password. A password ch
 
 Sign-in locks for 15 minutes after 10 failed attempts for one username, or 30 failed attempts from one IP address.
 
-**Locked out of every admin account?** Delete the admin user documents from the `users` MongoDB collection and restart. The app then creates a new admin from `APP_USERNAME` / `APP_PASSWORD`.
+**Locked out of every admin account?** Delete the admin rows from the `users` table (`delete from users where role = 'admin';`) and restart. The app then creates a new admin from `APP_USERNAME` / `APP_PASSWORD`.
 
 ### Security notes for self-hosting
 
 - Put the app behind a reverse proxy with HTTPS (Caddy, Traefik, nginx). The session cookie gets the `Secure` flag when the request arrives over HTTPS (the proxy must send `X-Forwarded-Proto`). Set `COOKIE_SECURE=true` to force it.
-- Do not publish the MongoDB port. The bundled `docker-compose.yml` keeps MongoDB on the internal Docker network.
+- Do not publish the PostgreSQL port. The bundled `docker-compose.yml` keeps PostgreSQL on the internal Docker network.
 - The container runs as the non-root `node` user.
 - The per-IP sign-in limit uses the address that your reverse proxy adds to `X-Forwarded-For`. Without a proxy, only the per-username limit applies.
 
@@ -270,7 +286,7 @@ npm run test:integration   # Playwright e2e tests (requires running app)
 ## Tech Stack
 
 - **Next.js 16** (App Router) + **React 19** + **TypeScript 5**
-- **MongoDB 8** via **Mongoose**
+- **PostgreSQL 18** via **Drizzle ORM** and `pg`
 - **Recharts** — net worth line chart and pie charts
 - **Tailwind CSS v4** with CSS variables for theming
 - **bcryptjs** + **jose** — authentication and session tokens
