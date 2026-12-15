@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Brand from "../../../components/ui/Brand";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
-import Field from "../../../components/ui/Field";
 import FormError from "../../../components/ui/FormError";
 import Input from "../../../components/ui/Input";
 
@@ -44,19 +42,30 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-4">
-      <Brand />
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-5 text-lg font-semibold tracking-tight">Sign in</h1>
+    <main className="flex min-h-screen items-center justify-center px-4">
+      <Card padded={false} className="w-full max-w-sm rounded-xl p-8">
+        <h1 className="mb-6 text-center text-2xl font-bold tracking-tight text-accent">Money Talk</h1>
         <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Field label="Username" htmlFor="username">
-            <Input id="username" name="username" type="text" autoComplete="username" required />
-          </Field>
-          <Field label="Password" htmlFor="password">
-            <Input id="password" name="password" type="password" autoComplete="current-password" required />
-          </Field>
+          <Input
+            name="username"
+            type="text"
+            placeholder="Username"
+            aria-label="Username"
+            autoComplete="username"
+            required
+            className="h-10"
+          />
+          <Input
+            name="password"
+            type="password"
+            placeholder="Password"
+            aria-label="Password"
+            autoComplete="current-password"
+            required
+            className="h-10"
+          />
           <FormError message={error} />
-          <Button type="submit" disabled={loading}>
+          <Button type="submit" disabled={loading} className="h-10 w-full">
             {loading ? "Signing in…" : "Sign In"}
           </Button>
         </form>
