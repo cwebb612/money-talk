@@ -32,7 +32,7 @@ npm run db:generate -- --name <change>   # writes a new SQL file in drizzle/; co
 
 ## Test data seed script
 
-`scripts/seed-test-data.ts` populates a database with 8 synthetic accounts and 78 months of history (Jan 2020 – Jun 2026). It is useful for development and QA — never for production.
+`scripts/seed-test-data.ts` populates a database with 8 synthetic accounts and history from Jan 2020 to the day you run it (one entry on the 1st of each month, plus one for today). It is useful for development and QA — never for production.
 
 **WARNING: this script permanently deletes all existing accounts and history records before inserting test data. Verify your `.env` points at a dev or test database before running.**
 

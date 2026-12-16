@@ -2,7 +2,8 @@
  * Seed script — development and QA use ONLY.
  *
  * Deletes ALL accounts and history records, then inserts synthetic data
- * spanning Jan 2020 – Jun 2026 (78 monthly snapshots × 8 accounts).
+ * from Jan 2020 to today (one snapshot on the 1st of each month, plus one
+ * for today, × 8 accounts).
  *
  * NEVER run this against a production database. See CLAUDE.md for details.
  *
@@ -17,6 +18,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import * as schema from "../lib/db/schema";
 import { accounts, historyEntries } from "../lib/db/schema";
+import { todayString } from "../lib/utils/filters";
 
 // ─── Load .env ────────────────────────────────────────────────────────────────
 
@@ -85,10 +87,10 @@ class PRNG {
 
 const rng = new PRNG(42);
 
-// ─── Market returns: Jan 2020 – Jun 2026 (78 monthly values) ─────────────────
+// ─── Market returns: Jan 2020 – Jun 2026, then simulated ─────────────────────
 // Captures the COVID crash, 2020-2021 bull run, 2022 bear market, and subsequent recovery.
 
-const MARKET_RETURNS = [
+const KNOWN_MARKET_RETURNS = [
   // 2020 — COVID crash in Mar, strong recovery through year end
    0.020, -0.080, -0.130,  0.130,  0.050,  0.020,
    0.060,  0.070, -0.040, -0.030,  0.110,  0.050,
@@ -132,35 +134,45 @@ const TICKERS: Record<string, TickerParams> = {
   META: { beta: 1.50, extra: 0.004, vol: 0.140, startPrice: 215.00 },
 };
 
-function generatePriceSeries(ticker: string): number[] {
+function generateMarketReturns(count: number): number[] {
+  const returns = KNOWN_MARKET_RETURNS.slice(0, count);
+  while (returns.length < count) {
+    returns.push(0.008 + 0.04 * rng.nextNormal());
+  }
+  return returns;
+}
+
+function generatePriceSeries(ticker: string, marketReturns: number[]): number[] {
   const p = TICKERS[ticker];
   const prices: number[] = [p.startPrice];
-  for (const mktReturn of MARKET_RETURNS) {
+  for (const mktReturn of marketReturns) {
     const r = p.beta * mktReturn + p.extra + p.vol * rng.nextNormal();
     prices.push(Math.max(prices[prices.length - 1] * (1 + r), 0.01));
   }
-  return prices.slice(0, 78); // one price per month date
+  return prices;
 }
 
 // ─── Date generation ──────────────────────────────────────────────────────────
 
-function generateMonthlyDates(): string[] {
+function generateDates(today: string): string[] {
+  const [endYear, endMonth] = today.split("-").map(Number);
   const dates: string[] = [];
-  for (let y = 2020; y <= 2026; y++) {
-    const maxM = y === 2026 ? 6 : 12;
+  for (let y = 2020; y <= endYear; y++) {
+    const maxM = y === endYear ? endMonth : 12;
     for (let m = 1; m <= maxM; m++) {
       dates.push(`${y}-${String(m).padStart(2, "0")}-01`);
     }
   }
+  if (dates[dates.length - 1] !== today) dates.push(today);
   return dates;
 }
 
 // ─── Non-investment value series ──────────────────────────────────────────────
 
-function generateCheckingValues(): number[] {
+function generateCheckingValues(count: number): number[] {
   let bal = 4500;
   const vals = [bal];
-  for (let i = 1; i < 78; i++) {
+  for (let i = 1; i < count; i++) {
     // Paychecks in, bills out — slow upward drift with high noise
     bal = Math.max(800, bal + 200 + 1400 * rng.nextNormal());
     vals.push(Math.round(bal));
@@ -168,11 +180,11 @@ function generateCheckingValues(): number[] {
   return vals;
 }
 
-function generateHYSAValues(): number[] {
+function generateHYSAValues(count: number): number[] {
   let bal = 12000;
   const vals = [bal];
-  for (let i = 1; i < 78; i++) {
-    const contrib = 350 + (i / 77) * 250; // contributions grow over time
+  for (let i = 1; i < count; i++) {
+    const contrib = 350 + (i / (count - 1)) * 250; // contributions grow over time
     const interest = bal * (0.045 / 12);   // 4.5% APY
     bal += contrib + interest + 100 * rng.nextNormal();
     vals.push(Math.round(Math.max(bal, 0)));
@@ -180,12 +192,12 @@ function generateHYSAValues(): number[] {
   return vals;
 }
 
-function generateMortgageValues(): number[] {
+function generateMortgageValues(count: number): number[] {
   const rate = 0.04 / 12;
   const payment = 1050; // minimum + modest extra principal
   let bal = 178000;
   const vals = [bal];
-  for (let i = 1; i < 78; i++) {
+  for (let i = 1; i < count; i++) {
     if (bal <= 0) { vals.push(0); continue; }
     const interest = bal * rate;
     const principal = Math.min(payment - interest, bal);
@@ -195,13 +207,13 @@ function generateMortgageValues(): number[] {
   return vals;
 }
 
-function generateCarLoanValues(): number[] {
+function generateCarLoanValues(count: number): number[] {
   const rate = 0.057 / 12;
   const term = 60; // 5-year loan, fully paid Jan 2025
   const payment = (22000 * rate) / (1 - Math.pow(1 + rate, -term));
   let bal = 22000;
   const vals = [bal];
-  for (let i = 1; i < 78; i++) {
+  for (let i = 1; i < count; i++) {
     if (bal <= 0) { vals.push(0); continue; }
     const interest = bal * rate;
     const principal = Math.min(payment - interest, bal);
@@ -211,10 +223,10 @@ function generateCarLoanValues(): number[] {
   return vals;
 }
 
-function generateCreditCardValues(): number[] {
+function generateCreditCardValues(dates: string[]): number[] {
   const vals = [1200];
-  for (let i = 1; i < 78; i++) {
-    const month = i % 12;
+  for (let i = 1; i < dates.length; i++) {
+    const month = Number(dates[i].slice(5, 7)) - 1;
     // Seasonal pattern: spikes Nov–Jan from holiday spending, lower mid-year
     const seasonal = [2800, 3200, 1800, 900, 700, 550, 600, 750, 900, 1100, 2000, 3400][month];
     const noise = Math.abs(650 * rng.nextNormal());
@@ -234,21 +246,23 @@ async function main(): Promise<void> {
   const db = drizzle({ client: pool, schema });
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
 
-  const dates = generateMonthlyDates(); // 78 entries
-  const lastIdx = dates.length - 1;
+  const dates = generateDates(todayString());
+  const count = dates.length;
+  const lastIdx = count - 1;
 
   // Build price series for every ticker up front
+  const marketReturns = generateMarketReturns(count - 1);
   const prices: Record<string, number[]> = {};
   for (const ticker of Object.keys(TICKERS)) {
-    prices[ticker] = generatePriceSeries(ticker);
+    prices[ticker] = generatePriceSeries(ticker, marketReturns);
   }
 
   // Non-investment series
-  const checkingVals   = generateCheckingValues();
-  const hysaVals       = generateHYSAValues();
-  const mortgageVals   = generateMortgageValues();
-  const carLoanVals    = generateCarLoanValues();
-  const creditCardVals = generateCreditCardValues();
+  const checkingVals   = generateCheckingValues(count);
+  const hysaVals       = generateHYSAValues(count);
+  const mortgageVals   = generateMortgageValues(count);
+  const carLoanVals    = generateCarLoanValues(count);
+  const creditCardVals = generateCreditCardValues(dates);
 
   // Investment account definitions: fixed quantities, prices shift each month
   const investmentDefs = [
@@ -346,7 +360,7 @@ async function main(): Promise<void> {
     return rows.length;
   });
 
-  console.log(`Inserted ${historyCount} history records (${dates.length} months × 8 accounts).`);
+  console.log(`Inserted ${historyCount} history records (${count} dates × 8 accounts, ${dates[0]} to ${dates[lastIdx]}).`);
 
   // ── Summary ──────────────────────────────────────────────────────────────────
 
