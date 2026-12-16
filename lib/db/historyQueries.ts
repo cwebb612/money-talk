@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { Holding } from "../types/account";
+import { HoldingsEntry } from "../utils/benchmark";
 import { buildNetWorthSeries, sliceSeries } from "../utils/netWorth";
 import connect, { Db } from "./postgres";
 import { accounts, historyEntries } from "./schema";
@@ -54,6 +55,21 @@ export async function allHistoryValues(): Promise<HistoryValue[]> {
   return db
     .select({ accountId: historyEntries.accountId, date: historyEntries.date, value: historyEntries.value })
     .from(historyEntries)
+    .orderBy(asc(historyEntries.date));
+}
+
+export async function investmentHistory(): Promise<HoldingsEntry[]> {
+  const db = await connect();
+  return db
+    .select({
+      accountId: historyEntries.accountId,
+      date: historyEntries.date,
+      value: historyEntries.value,
+      holdings: historyEntries.holdings,
+    })
+    .from(historyEntries)
+    .innerJoin(accounts, eq(accounts.id, historyEntries.accountId))
+    .where(eq(accounts.type, "investment"))
     .orderBy(asc(historyEntries.date));
 }
 

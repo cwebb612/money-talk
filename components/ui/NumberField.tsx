@@ -15,12 +15,13 @@ interface Props {
   max?: number;
   integer?: boolean;
   inline?: boolean;
+  hideLabel?: boolean;
   slider?: { min: number; max: number; step: number };
   info?: ReactNode;
 }
 
 export default function NumberField(props: Props) {
-  const { label, value, onChange, prefix, suffix, integer, inline, slider, info } = props;
+  const { label, value, onChange, prefix, suffix, integer, inline, hideLabel, slider, info } = props;
   const min = props.min ?? slider?.min;
   const max = props.max ?? slider?.max;
   const id = useId();
@@ -60,8 +61,8 @@ export default function NumberField(props: Props) {
   return (
     <div className="flex flex-col gap-2 min-w-0">
       <div className={inline ? "flex items-center justify-between gap-3" : "flex flex-col gap-1.5"}>
-        <span className="flex items-center gap-1">
-          <label htmlFor={id} className={LABEL_CLASS}>
+        <span className={hideLabel ? "contents" : "flex items-center gap-1"}>
+          <label htmlFor={id} className={hideLabel ? "sr-only" : LABEL_CLASS}>
             {label}
           </label>
           {info}
