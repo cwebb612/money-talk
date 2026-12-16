@@ -13,11 +13,13 @@ export async function GET(request: NextRequest) {
   const skip = Math.max(Math.floor(Number(searchParams.get("skip"))) || 0, 0);
   const accountId = searchParams.get("accountId") || undefined;
   const from = searchParams.get("from") || undefined;
+  const to = searchParams.get("to") || undefined;
 
   if (accountId && !isUuid(accountId)) return NextResponse.json({ error: "Invalid accountId" }, { status: 400 });
   if (from && !isDateString(from)) return NextResponse.json({ error: "from must be YYYY-MM-DD" }, { status: 400 });
+  if (to && !isDateString(to)) return NextResponse.json({ error: "to must be YYYY-MM-DD" }, { status: 400 });
 
   return NextResponse.json(
-    await listHistory({ accountId, from, newestFirst: searchParams.get("sort") !== "oldest", skip, limit })
+    await listHistory({ accountId, from, to, newestFirst: searchParams.get("sort") !== "oldest", skip, limit })
   );
 }

@@ -4,18 +4,20 @@ import { useId } from "react";
 import Select from "../ui/Select";
 import Card from "../ui/Card";
 import Field from "../ui/Field";
+import MonthRangePicker from "../ui/MonthRangePicker";
 import { AccountOption } from "../accounts/useAccountOptions";
-import { DATE_RANGE_OPTIONS, DateRange, SORT_OPTIONS, SortOrder } from "../../lib/utils/filters";
+import { SORT_OPTIONS, SortOrder } from "../../lib/utils/filters";
+import { MonthRange } from "../../lib/utils/calendar";
 
 export interface HistoryFilters {
   accountId: string;
-  range: DateRange;
+  months: MonthRange | null;
   sort: SortOrder;
 }
 
 export const DEFAULT_HISTORY_FILTERS: HistoryFilters = {
   accountId: "",
-  range: "all",
+  months: null,
   sort: "newest",
 };
 
@@ -49,12 +51,7 @@ export default function HistoryFiltersBar({ filters, accounts, onChange }: Histo
       </Field>
 
       <Field label="Date" htmlFor={rangeId}>
-        <Select
-          id={rangeId}
-          value={filters.range}
-          onChange={(value) => update({ range: value as DateRange })}
-          options={DATE_RANGE_OPTIONS}
-        />
+        <MonthRangePicker id={rangeId} value={filters.months} onChange={(months) => update({ months })} />
       </Field>
 
       <Field label="Sort" htmlFor={sortId}>

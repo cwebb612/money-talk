@@ -48,10 +48,10 @@ export default async function AnalyticsPage() {
         <GridModule span="half" stretch>
           <MonthlyChangeCard chartData={chartData} />
         </GridModule>
-        <GridModule span="half" stretch>
+        <GridModule span="half">
           <AssetsLiabilitiesCard series={assetLiabilitySeries} />
         </GridModule>
-        <GridModule span="half" stretch>
+        <GridModule span="half">
           <GrowthCalculatorCard chartData={chartData} totals={totals} />
         </GridModule>
       </DashboardGrid>

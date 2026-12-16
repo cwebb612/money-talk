@@ -84,7 +84,6 @@ describe("note validation", () => {
 });
 
 describe("filterNotes", () => {
-  const today = "2026-11-13";
   const withAccount = (n: NoteDTO, accountId: string, accountName: string): NoteDTO => ({ ...n, accountId, accountName });
   const notes = [
     withAccount({ ...note("recent", "2026-11-01"), body: "Paid off the car" }, "car", "Honda Loan"),
@@ -93,7 +92,7 @@ describe("filterNotes", () => {
     note("undated", null),
   ];
   const ids = (filters: Partial<NoteFilters>) =>
-    filterNotes(notes, { ...DEFAULT_NOTE_FILTERS, ...filters }, today).map((n) => n._id);
+    filterNotes(notes, { ...DEFAULT_NOTE_FILTERS, ...filters }).map((n) => n._id);
 
   it("lists every note oldest first by default, undated first", () => {
     expect(ids({})).toEqual(["undated", "last-year", "spring", "recent"]);
@@ -113,15 +112,15 @@ describe("filterNotes", () => {
     expect(ids({ accountId: NO_ACCOUNT })).toEqual(["undated", "last-year", "spring"]);
   });
 
-  it("keeps dated notes inside the range and keeps undated notes unless hidden", () => {
-    expect(ids({ range: "30d" })).toEqual(["undated", "recent"]);
-    expect(ids({ range: "ytd", includeUndated: false })).toEqual(["spring", "recent"]);
-    expect(ids({ range: "12m", includeUndated: false })).toEqual(["spring", "recent"]);
+  it("keeps dated notes inside the month range and keeps undated notes unless hidden", () => {
+    expect(ids({ months: { from: "2026-11", to: "2026-11" } })).toEqual(["undated", "recent"]);
+    expect(ids({ months: { from: "2026-01", to: "2026-12" }, includeUndated: false })).toEqual(["spring", "recent"]);
+    expect(ids({ months: { from: "2025-06", to: "2026-04" }, includeUndated: false })).toEqual(["last-year", "spring"]);
   });
 
   it("reports active filters but ignores the sort order", () => {
     expect(hasActiveNoteFilters(DEFAULT_NOTE_FILTERS)).toBe(false);
     expect(hasActiveNoteFilters({ ...DEFAULT_NOTE_FILTERS, sort: "newest" })).toBe(false);
-    expect(hasActiveNoteFilters({ ...DEFAULT_NOTE_FILTERS, range: "30d" })).toBe(true);
+    expect(hasActiveNoteFilters({ ...DEFAULT_NOTE_FILTERS, months: { from: "2026-11", to: "2026-11" } })).toBe(true);
   });
 });

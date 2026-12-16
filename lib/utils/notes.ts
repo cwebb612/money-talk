@@ -1,4 +1,5 @@
-import { DateRange, SortOrder, rangeStartDate } from "./filters";
+import { SortOrder } from "./filters";
+import { MonthRange, isWithinRange, monthRangeDates } from "./calendar";
 
 export const NOTE_MAX_LENGTH = 2000;
 
@@ -49,7 +50,7 @@ export const NO_ACCOUNT = "none";
 export interface NoteFilters {
   query: string;
   accountId: string;
-  range: DateRange;
+  months: MonthRange | null;
   includeUndated: boolean;
   sort: SortOrder;
 }
@@ -57,7 +58,7 @@ export interface NoteFilters {
 export const DEFAULT_NOTE_FILTERS: NoteFilters = {
   query: "",
   accountId: "",
-  range: "all",
+  months: null,
   includeUndated: true,
   sort: "oldest",
 };
@@ -72,20 +73,21 @@ function matchesAccount(note: NoteDTO, accountId: string): boolean {
   return note.accountId === accountId;
 }
 
-function matchesDate(note: NoteDTO, start: string | null, includeUndated: boolean): boolean {
+function matchesDate(note: NoteDTO, months: MonthRange | null, includeUndated: boolean): boolean {
   if (!note.date) return includeUndated;
-  return !start || note.date >= start;
+  if (!months) return true;
+  const { from, to } = monthRangeDates(months);
+  return isWithinRange(note.date, from, to);
 }
 
-export function filterNotes(notes: NoteDTO[], filters: NoteFilters, today: string): NoteDTO[] {
+export function filterNotes(notes: NoteDTO[], filters: NoteFilters): NoteDTO[] {
   const query = filters.query.trim().toLowerCase();
-  const start = rangeStartDate(filters.range, today);
 
   const matches = sortNotes(notes).filter(
     (note) =>
       matchesQuery(note, query) &&
       matchesAccount(note, filters.accountId) &&
-      matchesDate(note, start, filters.includeUndated)
+      matchesDate(note, filters.months, filters.includeUndated)
   );
 
   return filters.sort === "oldest" ? matches.reverse() : matches;
@@ -95,7 +97,7 @@ export function hasActiveNoteFilters(filters: NoteFilters): boolean {
   return (
     filters.query.trim() !== "" ||
     filters.accountId !== DEFAULT_NOTE_FILTERS.accountId ||
-    filters.range !== DEFAULT_NOTE_FILTERS.range ||
+    filters.months !== DEFAULT_NOTE_FILTERS.months ||
     filters.includeUndated !== DEFAULT_NOTE_FILTERS.includeUndated
   );
 }
