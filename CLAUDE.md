@@ -151,7 +151,7 @@ Use Tailwind classes for tokens. Use `style` only for values known at runtime (f
 
 Use the shared components in `components/ui/` before you add markup: `Button` (`buttonClass` for links), `IconButton`, `TextButton`, `Card` / `CardHeader` / `CardTitle`, `CollapsibleCard`, `PageContainer` (`width`: `full`, `content`, `narrow`), `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `DatePicker` (styled calendar popover; use it instead of `type="date"`; date math in `lib/utils/calendar.ts`), `NumberField`, `SegmentedControl`, `Badge`, `FormError`, and the `useClickOutside` hook. `Drawer` and `Modal` are both built on `Overlay`. `ConfirmDialog` (built on `Modal`) asks before a destructive action; it shows its `errorMessage` when `onConfirm` fails, or the text of a thrown `ConfirmActionError` (use it for server error text); never use the browser `confirm()`, `alert()` or `prompt()`. The app header is in `components/layout/`. On desktop, `MainNav` shows a label only for the current page or on hover or keyboard focus. Its hover state keeps labels to the right open while the pointer moves left, so links do not move away from the pointer; keep this behavior.
 
-Charts share `components/charts/`: `chartTheme.ts` (colors, axis and tooltip props), `AreaGradient`, `ChartEmpty`, and `BreakdownCard` (both pie charts).
+Charts share `components/charts/`: `chartTheme.ts` (colors, axis and tooltip props), `AreaGradient`, `ChartEmpty`, and `BreakdownCard` (the holdings pie chart).
 
 `lib/theme.ts` saves the theme in `localStorage`. An inline script in `app/layout.tsx` applies it before the first paint on every page.
 
