@@ -33,7 +33,7 @@ export default function NotesPage() {
     fetchNotes();
   }, [fetchNotes]);
 
-  const feed = filterNotes(notes, filters, todayString());
+  const feed = filterNotes(notes, filters);
   const filtersActive = hasActiveNoteFilters(filters);
 
   function feedSummary(): string {

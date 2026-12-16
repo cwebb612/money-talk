@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { Holding } from "../types/account";
 import { buildNetWorthSeries, sliceSeries } from "../utils/netWorth";
 import connect, { Db } from "./postgres";
@@ -77,16 +77,10 @@ export async function accountDailyValues(accountId: string): Promise<{ date: str
     .orderBy(asc(historyEntries.date));
 }
 
-export async function historyForAccount(accountId: string, from?: string): Promise<HistoryEntryDTO[]> {
-  const db = await connect();
-  const where = from ? and(eq(historyEntries.accountId, accountId), gte(historyEntries.date, from)) : eq(historyEntries.accountId, accountId);
-  const rows = await db.select().from(historyEntries).where(where).orderBy(desc(historyEntries.date));
-  return rows.map(toHistoryEntryDTO);
-}
-
 export async function listHistory(filter: {
   accountId?: string;
   from?: string;
+  to?: string;
   newestFirst: boolean;
   skip: number;
   limit: number;
@@ -95,6 +89,7 @@ export async function listHistory(filter: {
   const conditions = [
     filter.accountId ? eq(historyEntries.accountId, filter.accountId) : undefined,
     filter.from ? gte(historyEntries.date, filter.from) : undefined,
+    filter.to ? lte(historyEntries.date, filter.to) : undefined,
   ];
   const order = filter.newestFirst ? desc : asc;
   const rows = await db

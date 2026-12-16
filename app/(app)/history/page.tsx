@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import HistoryFiltersBar, {
   HistoryFilters,
   DEFAULT_HISTORY_FILTERS,
@@ -12,52 +12,19 @@ import ListCard, { ListCardEmpty, ListCardRows } from "../../../components/ui/Li
 import { useAccountOptions } from "../../../components/accounts/useAccountOptions";
 import HistoryListItem from "../../../components/history/HistoryListItem";
 import HistoryEditDrawer, { EditableHistoryEntry } from "../../../components/history/HistoryEditDrawer";
-import { rangeStartDate, todayString } from "../../../lib/utils/filters";
+import { useHistoryList } from "../../../components/history/useHistoryList";
 
 const PAGE_SIZE = 50;
 
-function historyQuery(filters: HistoryFilters, limit: number): string {
-  const params = new URLSearchParams({ limit: String(limit), skip: "0", sort: filters.sort });
-  if (filters.accountId) params.set("accountId", filters.accountId);
-  const from = rangeStartDate(filters.range, todayString());
-  if (from) params.set("from", from);
-  return params.toString();
-}
-
 function hasActiveFilters(filters: HistoryFilters): boolean {
-  return filters.accountId !== DEFAULT_HISTORY_FILTERS.accountId || filters.range !== DEFAULT_HISTORY_FILTERS.range;
+  return filters.accountId !== DEFAULT_HISTORY_FILTERS.accountId || filters.months !== DEFAULT_HISTORY_FILTERS.months;
 }
 
 export default function HistoryPage() {
-  const [items, setItems] = useState<EditableHistoryEntry[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<EditableHistoryEntry | null>(null);
   const [filters, setFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const accounts = useAccountOptions();
-  const latestRequest = useRef(0);
-
-  const fetchPage = useCallback(
-    (limit: number) => {
-      const request = ++latestRequest.current;
-      const isLatest = () => request === latestRequest.current;
-      fetch(`/api/history?${historyQuery(filters, limit)}`)
-        .then((r) => r.json())
-        .then((data: { items: EditableHistoryEntry[]; hasMore: boolean }) => {
-          if (!isLatest()) return;
-          setItems(data.items);
-          setHasMore(data.hasMore);
-        })
-        .finally(() => {
-          if (isLatest()) setLoading(false);
-        });
-    },
-    [filters]
-  );
-
-  useEffect(() => {
-    fetchPage(PAGE_SIZE);
-  }, [fetchPage]);
+  const { items, hasMore, loading, loadMore, reload } = useHistoryList(filters, PAGE_SIZE);
 
   const filtersActive = hasActiveFilters(filters);
 
@@ -70,13 +37,9 @@ export default function HistoryPage() {
     setFilters({ ...DEFAULT_HISTORY_FILTERS, sort: filters.sort });
   }
 
-  function loadMore() {
-    fetchPage(items.length + PAGE_SIZE);
-  }
-
   function handleChanged() {
     setEditing(null);
-    fetchPage(Math.max(items.length, PAGE_SIZE));
+    reload();
   }
 
   return (

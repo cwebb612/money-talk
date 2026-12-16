@@ -164,11 +164,7 @@ export default function AccountDetailPage() {
           {account.type === "investment" && (
             <HoldingsPieChart holdings={account.holdings} />
           )}
-          <AccountHistoryCard
-            accountId={id}
-            accountType={account.type}
-            onChanged={handleHistoryChanged}
-          />
+          <AccountHistoryCard accountId={id} onChanged={handleHistoryChanged} />
         </GridModule>
       </DashboardGrid>
 

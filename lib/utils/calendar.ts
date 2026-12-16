@@ -76,3 +76,30 @@ export function formatLongDate(value: string): string {
     year: "numeric",
   });
 }
+
+export interface MonthRange {
+  from: string;
+  to: string;
+}
+
+export function toMonthString({ year, month }: MonthRef): string {
+  return `${year}-${pad(month + 1)}`;
+}
+
+export function orderedMonthRange(a: string, b: string): MonthRange {
+  return a <= b ? { from: a, to: b } : { from: b, to: a };
+}
+
+export function monthRangeDates({ from, to }: MonthRange): MonthRange {
+  const end = monthOf(to);
+  return { from: `${from}-01`, to: toDateString(end.year, end.month + 1, 0) };
+}
+
+export function formatShortMonth(value: string): string {
+  const { year, month } = monthOf(value);
+  return `${MONTH_LABELS[month]} ${year}`;
+}
+
+export function formatMonthRange({ from, to }: MonthRange): string {
+  return from === to ? formatShortMonth(from) : `${formatShortMonth(from)} – ${formatShortMonth(to)}`;
+}

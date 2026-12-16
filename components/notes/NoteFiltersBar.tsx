@@ -8,9 +8,10 @@ import Card from "../ui/Card";
 import Field from "../ui/Field";
 import IconButton from "../ui/IconButton";
 import Input from "../ui/Input";
+import MonthRangePicker from "../ui/MonthRangePicker";
 import { AccountOption } from "../accounts/useAccountOptions";
 import { NO_ACCOUNT, NoteFilters } from "../../lib/utils/notes";
-import { DATE_RANGE_OPTIONS, DateRange, SORT_OPTIONS, SortOrder } from "../../lib/utils/filters";
+import { SORT_OPTIONS, SortOrder } from "../../lib/utils/filters";
 
 const UNDATED_OPTIONS = [
   { value: "show", label: "Show" },
@@ -34,7 +35,7 @@ export default function NoteFiltersBar({ filters, accounts, onChange }: NoteFilt
   }
 
   return (
-    <Card className="grid grid-cols-1 tablet:grid-cols-3 desktop:grid-cols-[minmax(12rem,1fr)_11rem_10rem_9rem_auto] items-end gap-4">
+    <Card className="grid grid-cols-1 tablet:grid-cols-3 desktop:grid-cols-[minmax(12rem,1fr)_11rem_13rem_9rem_auto] items-end gap-4">
       <Field label="Search" htmlFor={searchId} className="tablet:col-span-3 desktop:col-span-1">
         <div className="relative">
           <Search
@@ -75,12 +76,7 @@ export default function NoteFiltersBar({ filters, accounts, onChange }: NoteFilt
       </Field>
 
       <Field label="Date" htmlFor={rangeId}>
-        <Select
-          id={rangeId}
-          value={filters.range}
-          onChange={(value) => update({ range: value as DateRange })}
-          options={DATE_RANGE_OPTIONS}
-        />
+        <MonthRangePicker id={rangeId} value={filters.months} onChange={(months) => update({ months })} />
       </Field>
 
       <Field label="Sort" htmlFor={sortId}>

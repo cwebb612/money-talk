@@ -1,79 +1,80 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Card, { CardTitle } from "../ui/Card";
+import { useId, useState } from "react";
+import Card, { CardHeader, CardTitle } from "../ui/Card";
+import Field from "../ui/Field";
+import MonthRangePicker from "../ui/MonthRangePicker";
+import Select from "../ui/Select";
 import TextButton from "../ui/TextButton";
+import { ListCardEmpty, ListCardRows } from "../ui/ListCard";
 import HistoryListItem from "../history/HistoryListItem";
 import HistoryEditDrawer, { EditableHistoryEntry } from "../history/HistoryEditDrawer";
-import { AccountType } from "../../lib/types/account";
+import { DEFAULT_HISTORY_FILTERS } from "../history/HistoryFiltersBar";
+import { useHistoryList } from "../history/useHistoryList";
+import { SORT_OPTIONS, SortOrder } from "../../lib/utils/filters";
 
-type AccountHistoryEntry = Omit<EditableHistoryEntry, "accountType">;
+const PAGE_SIZE = 10;
 
 interface AccountHistoryCardProps {
   accountId: string;
-  accountType: AccountType;
   onChanged: () => void;
 }
 
-const WINDOW_STEPS = [3, 6, 12] as const;
-
-export default function AccountHistoryCard({ accountId, accountType, onChanged }: AccountHistoryCardProps) {
-  const [stepIndex, setStepIndex] = useState(0);
-  const [entries, setEntries] = useState<AccountHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function AccountHistoryCard({ accountId, onChanged }: AccountHistoryCardProps) {
+  const rangeId = useId();
+  const sortId = useId();
+  const [filters, setFilters] = useState({ ...DEFAULT_HISTORY_FILTERS, accountId });
   const [editing, setEditing] = useState<EditableHistoryEntry | null>(null);
-
-  const months = stepIndex < WINDOW_STEPS.length ? WINDOW_STEPS[stepIndex] : "all";
-
-  const fetchEntries = useCallback(() => {
-    fetch(`/api/accounts/${accountId}/history-entries?months=${months}`)
-      .then((r) => r.json())
-      .then((data: AccountHistoryEntry[]) => setEntries(data))
-      .finally(() => setLoading(false));
-  }, [accountId, months]);
-
-  useEffect(() => {
-    fetchEntries();
-  }, [fetchEntries]);
+  const { items, hasMore, loading, loadMore, reload } = useHistoryList(filters, PAGE_SIZE);
 
   function handleChanged() {
     setEditing(null);
-    fetchEntries();
+    reload();
     onChanged();
   }
 
   return (
-    <Card>
-      <CardTitle>History</CardTitle>
+    <Card padded={false}>
+      <CardHeader>
+        <CardTitle>History</CardTitle>
+        {filters.months && (
+          <TextButton onClick={() => setFilters({ ...filters, months: null })}>Clear filter</TextButton>
+        )}
+      </CardHeader>
 
-      {loading && entries.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">Loading…</p>
-      ) : entries.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">No history in this range.</p>
+      <div className="grid grid-cols-2 gap-3 border-b border-border px-5 tablet:px-6 py-4">
+        <Field label="Date" htmlFor={rangeId}>
+          <MonthRangePicker id={rangeId} value={filters.months} onChange={(months) => setFilters({ ...filters, months })} />
+        </Field>
+        <Field label="Sort" htmlFor={sortId}>
+          <Select
+            id={sortId}
+            value={filters.sort}
+            onChange={(sort) => setFilters({ ...filters, sort: sort as SortOrder })}
+            options={SORT_OPTIONS}
+          />
+        </Field>
+      </div>
+
+      {loading && items.length === 0 ? (
+        <ListCardEmpty>Loading…</ListCardEmpty>
+      ) : items.length === 0 ? (
+        <ListCardEmpty>No history in this range.</ListCardEmpty>
       ) : (
-        <div className="mt-2 divide-y divide-border">
-          {entries.map((entry) => (
-            <HistoryListItem
-              key={entry._id}
-              date={entry.date}
-              value={entry.value}
-              onEdit={() => setEditing({ ...entry, accountType })}
-            />
+        <ListCardRows>
+          {items.map((entry) => (
+            <HistoryListItem key={entry._id} date={entry.date} value={entry.value} onEdit={() => setEditing(entry)} />
           ))}
+        </ListCardRows>
+      )}
+
+      {hasMore && (
+        <div className="border-t border-border px-5 tablet:px-6 py-3">
+          <TextButton onClick={loadMore}>Load more</TextButton>
         </div>
       )}
 
-      {months !== "all" && (
-        <TextButton onClick={() => setStepIndex((i) => i + 1)} className="mt-3 text-sm">
-          Show more
-        </TextButton>
-      )}
-
-      <HistoryEditDrawer
-        entry={editing}
-        onClose={() => setEditing(null)}
-        onChanged={handleChanged}
-      />
+      <HistoryEditDrawer entry={editing} onClose={() => setEditing(null)} onChanged={handleChanged} />
     </Card>
   );
 }

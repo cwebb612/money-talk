@@ -2,9 +2,13 @@ import {
   addDays,
   addMonthsClamped,
   clampDate,
+  formatMonthRange,
   isWithinRange,
   monthGrid,
+  monthRangeDates,
+  orderedMonthRange,
   shiftMonth,
+  toMonthString,
   weekdayOf,
 } from "../../lib/utils/calendar";
 
@@ -62,5 +66,27 @@ describe("isWithinRange and clampDate", () => {
     expect(clampDate("2026-01-01", "2026-02-01", "2026-03-01")).toBe("2026-02-01");
     expect(clampDate("2026-04-01", "2026-02-01", "2026-03-01")).toBe("2026-03-01");
     expect(clampDate("2026-02-15", "2026-02-01", "2026-03-01")).toBe("2026-02-15");
+  });
+});
+
+describe("month ranges", () => {
+  it("writes a month as YYYY-MM", () => {
+    expect(toMonthString({ year: 2026, month: 0 })).toBe("2026-01");
+    expect(toMonthString({ year: 2026, month: 11 })).toBe("2026-12");
+  });
+
+  it("puts the earlier month first", () => {
+    expect(orderedMonthRange("2026-03", "2024-11")).toEqual({ from: "2024-11", to: "2026-03" });
+    expect(orderedMonthRange("2024-11", "2026-03")).toEqual({ from: "2024-11", to: "2026-03" });
+  });
+
+  it("covers the first day of the start month to the last day of the end month", () => {
+    expect(monthRangeDates({ from: "2024-02", to: "2024-02" })).toEqual({ from: "2024-02-01", to: "2024-02-29" });
+    expect(monthRangeDates({ from: "2025-11", to: "2026-12" })).toEqual({ from: "2025-11-01", to: "2026-12-31" });
+  });
+
+  it("shows one month alone and two months with a dash", () => {
+    expect(formatMonthRange({ from: "2026-03", to: "2026-03" })).toBe("Mar 2026");
+    expect(formatMonthRange({ from: "2024-01", to: "2026-03" })).toBe("Jan 2024 – Mar 2026");
   });
 });
